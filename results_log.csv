@@ -139,3 +139,8 @@ DATE,GAME_ID,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_TOTAL
 2026-11-27,0022600072,Denver Nuggets @ Utah Jazz,Denver Nuggets,Denver Nuggets,True,0.766,226.9,227
 2026-11-27,0022600073,New Orleans Pelicans @ LA Clippers,LA Clippers,New Orleans Pelicans,False,0.662,231.3,209
 2026-11-27,0022600074,Golden State Warriors @ Portland Trail Blazers,Portland Trail Blazers,Portland Trail Blazers,True,0.74,219.9,210
+2026-11-28,0022600297,Orlando Magic @ Washington Wizards,Orlando Magic,Orlando Magic,True,0.687,224.9,207
+2026-11-28,0022600298,Brooklyn Nets @ Charlotte Hornets,Charlotte Hornets,Brooklyn Nets,False,0.762,225.0,234
+2026-11-28,0022600299,Indiana Pacers @ Chicago Bulls,Chicago Bulls,Chicago Bulls,True,0.621,231.9,215
+2026-11-28,0022600300,Oklahoma City Thunder @ Milwaukee Bucks,Oklahoma City Thunder,Milwaukee Bucks,False,0.838,226.6,230
+2026-11-28,0022600301,Philadelphia 76ers @ Houston Rockets,Houston Rockets,Houston Rockets,True,0.73,230.8,224
