@@ -144,3 +144,13 @@ DATE,GAME_ID,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_TOTAL
 2026-11-28,0022600299,Indiana Pacers @ Chicago Bulls,Chicago Bulls,Chicago Bulls,True,0.621,231.9,215
 2026-11-28,0022600300,Oklahoma City Thunder @ Milwaukee Bucks,Oklahoma City Thunder,Milwaukee Bucks,False,0.838,226.6,230
 2026-11-28,0022600301,Philadelphia 76ers @ Houston Rockets,Houston Rockets,Houston Rockets,True,0.73,230.8,224
+2026-11-29,0022600305,Miami Heat @ Cleveland Cavaliers,Cleveland Cavaliers,Miami Heat,False,0.597,234.4,243
+2026-11-29,0022600302,Los Angeles Lakers @ Memphis Grizzlies,Los Angeles Lakers,Los Angeles Lakers,True,0.559,227.9,198
+2026-11-29,0022600303,Boston Celtics @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.647,212.1,231
+2026-11-29,0022600304,Phoenix Suns @ Utah Jazz,Phoenix Suns,Utah Jazz,False,0.72,223.9,217
+2026-11-29,0022600306,Orlando Magic @ Detroit Pistons,Detroit Pistons,Orlando Magic,False,0.756,220.3,209
+2026-11-29,0022600307,Atlanta Hawks @ New York Knicks,New York Knicks,Atlanta Hawks,False,0.619,219.3,240
+2026-11-29,0022600308,Denver Nuggets @ Toronto Raptors,Denver Nuggets,Toronto Raptors,False,0.514,223.3,223
+2026-11-29,0022600309,New Orleans Pelicans @ Portland Trail Blazers,Portland Trail Blazers,Portland Trail Blazers,True,0.874,224.1,221
+2026-11-29,0022600310,LA Clippers @ Golden State Warriors,Golden State Warriors,Golden State Warriors,True,0.566,220.7,208
+2026-11-29,0022600311,Minnesota Timberwolves @ Sacramento Kings,Minnesota Timberwolves,Minnesota Timberwolves,True,0.8,221.7,214
