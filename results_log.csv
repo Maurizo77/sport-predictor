@@ -169,3 +169,14 @@ DATE,GAME_ID,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_TOTAL
 2026-12-01,0022600324,LA Clippers @ Phoenix Suns,Phoenix Suns,LA Clippers,False,0.678,222.7,198
 2026-12-01,0022600326,Utah Jazz @ Golden State Warriors,Golden State Warriors,Utah Jazz,False,0.669,216.7,224
 2026-12-01,0022600325,Minnesota Timberwolves @ Portland Trail Blazers,Portland Trail Blazers,Minnesota Timberwolves,False,0.592,219.9,217
+2026-12-02,0022600327,Memphis Grizzlies @ Detroit Pistons,Detroit Pistons,Detroit Pistons,True,0.749,220.1,186
+2026-12-02,0022600328,Denver Nuggets @ Philadelphia 76ers,Philadelphia 76ers,Philadelphia 76ers,True,0.528,230.8,222
+2026-12-02,0022600329,Charlotte Hornets @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.802,212.4,204
+2026-12-02,0022600330,Orlando Magic @ Dallas Mavericks,Orlando Magic,Orlando Magic,True,0.576,219.5,200
+2026-12-02,0022600331,New York Knicks @ Milwaukee Bucks,New York Knicks,Milwaukee Bucks,False,0.664,224.0,217
+2026-12-02,0022600332,Los Angeles Lakers @ New Orleans Pelicans,Los Angeles Lakers,Los Angeles Lakers,True,0.746,222.7,252
+2026-12-02,0022600333,Brooklyn Nets @ Oklahoma City Thunder,Oklahoma City Thunder,Brooklyn Nets,False,0.858,229.6,230
+2026-12-02,0022600336,Indiana Pacers @ Atlanta Hawks,Atlanta Hawks,Indiana Pacers,False,0.771,222.8,246
+2026-12-02,0022600339,Toronto Raptors @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.794,216.9,229
+2026-12-02,0022600334,Sacramento Kings @ Phoenix Suns,Phoenix Suns,Phoenix Suns,True,0.765,219.8,217
+2026-12-02,0022600335,Minnesota Timberwolves @ LA Clippers,Minnesota Timberwolves,Minnesota Timberwolves,True,0.662,217.1,246
