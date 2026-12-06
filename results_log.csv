@@ -183,3 +183,5 @@ DATE,GAME_ID,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_TOTAL
 2026-12-03,0022600337,Washington Wizards @ Miami Heat,Miami Heat,Miami Heat,True,0.805,230.5,246
 2026-12-03,0022600338,Cleveland Cavaliers @ Chicago Bulls,Cleveland Cavaliers,Cleveland Cavaliers,True,0.566,234.3,220
 2026-12-03,0022600340,Utah Jazz @ Portland Trail Blazers,Portland Trail Blazers,Portland Trail Blazers,True,0.828,219.7,227
+2026-12-05,0022601201,Boston Celtics @ Detroit Pistons,Detroit Pistons,Boston Celtics,False,0.55,210.9,220
+2026-12-05,0022601204,Memphis Grizzlies @ Portland Trail Blazers,Portland Trail Blazers,Memphis Grizzlies,False,0.683,218.1,190
