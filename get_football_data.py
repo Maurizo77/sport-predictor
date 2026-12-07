@@ -83,3 +83,47 @@ from football_feedback import update_feedback_file
 
 reviewed = update_feedback_file(os.path.dirname(os.path.abspath(__file__)))
 print("Completed saved forecasts matched to results:", reviewed)
+
+
+
+if os.path.exists(OUT):
+    old = pd.read_csv(OUT, dtype={"SEASON": str})
+    new["LEAGUE"] = new["LEAGUE"].astype(str)
+    new["SEASON"] = new["SEASON"].astype(str)
+
+    done = set(new["LEAGUE"] + "|" + new["SEASON"])
+    old_keys = old["LEAGUE"].astype(str) + "|" + old["SEASON"].astype(str)
+
+    data = pd.concat([old[~old_keys.isin(done)], new], ignore_index=True)
+
+    print(f"Old rows: {len(old)} | New merged rows: {len(data)} | Updated pairs: {len(done)}")
+
+    if len(data) < 0.80 * len(old):
+        print("The new file would be much smaller than the old one.")
+        print("Not saving. Check your internet connection and run it again.")
+        raise SystemExit
+
+    shutil.copyfile(OUT, BACKUP)
+
+
+
+
+
+    if os.path.exists(OUT):
+    old = pd.read_csv(OUT, dtype={"SEASON": str})
+    new["LEAGUE"] = new["LEAGUE"].astype(str)
+    new["SEASON"] = new["SEASON"].astype(str)
+
+    done = set(new["LEAGUE"] + "|" + new["SEASON"])
+    old_keys = old["LEAGUE"].astype(str) + "|" + old["SEASON"].astype(str)
+
+    data = pd.concat([old[~old_keys.isin(done)], new], ignore_index=True)
+
+    print(f"Old rows: {len(old)} | New merged rows: {len(data)} | Updated pairs: {len(done)}")
+
+    if len(data) < 0.80 * len(old):
+        print("The new file would be much smaller than the old one.")
+        print("Not saving. Check your internet connection and run it again.")
+        raise SystemExit
+
+    shutil.copyfile(OUT, BACKUP)
