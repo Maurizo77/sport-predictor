@@ -202,4 +202,44 @@ print("UCL games loaded:", len(ucl_today))
 
 today_str = datetime.now().strftime("%Y-%m-%d")
 ucl_today = get_ucl_fixtures(target_date=today_str)
-print("UCL games loaded:", len(ucl_today))    
+print("UCL games loaded:", len(ucl_today))  
+
+
+
+
+
+
+DEVELOPER = "ENGR Maurizo"
+APP_NAME = "Sports Predictor"
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+st.set_page_config(page_title=APP_NAME + " by " + DEVELOPER, page_icon="🏆", layout="wide")
+st.title("🏆 " + APP_NAME)
+st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
+
+
+def run_script(script):
+    child_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # Streamlit Community Cloud secrets are not automatically inherited by a
+    # child Python process. Pass the odds key without printing or persisting it.
+    try:
+        odds_api_key = st.secrets.get("ODDS_API_KEY")
+        if odds_api_key:
+            child_env["ODDS_API_KEY"] = str(odds_api_key)
+    except Exception:
+        pass
+    try:
+        result = subprocess.run(
+            [sys.executable, os.path.join(BASE, script)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=BASE,
+            env=child_env,
+            check=False,
+        )
+    except OSError as error:
+        return f"Could not start {script}: {error}"
+
+    output = result.stdout + result.stderr
