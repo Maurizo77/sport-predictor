@@ -8,9 +8,11 @@ from football_predictions_view import (
     show_football_feedback,
     show_football_predictions,
     show_pool_draws,
+    show_pool_draw_results,
 )
 from picks_view import show_basketball_picks
 from results_view import show_results
+from subscriber_access import require_active_subscriber
 
 DEVELOPER = "ENGR Maurizo"
 APP_NAME = "Sports Predictor"
@@ -18,14 +20,16 @@ APP_NAME = "Sports Predictor"
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 st.set_page_config(page_title=APP_NAME + " by " + DEVELOPER, page_icon="🏆", layout="wide")
+require_active_subscriber(allow_local_dev=True)
 st.title("🏆 " + APP_NAME)
 st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
 
 
 def run_script(script):
     child_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    # Streamlit Community Cloud secrets are not automatically inherited by a
-    # child Python process. Pass the odds key without printing or persisting it.
+    # Streamlit Cloud secrets are not inherited by child processes. The football
+    # predictor uses this key only to fetch the Champions League event schedule;
+    # it never requests bookmaker prices for its predictions.
     try:
         odds_api_key = st.secrets.get("ODDS_API_KEY")
         if odds_api_key:
@@ -117,7 +121,8 @@ def football_view():
                 with st.spinner("Resolving and rating the pool fixtures..."):
                     pool_file_output = run_script("make_pool_file.py")
                     draw_output = run_script("pool_draws.py")
-                st.code(pool_file_output + "\n" + draw_output, language="text")
+                    results_output = run_script("update_pool_results.py")
+                st.code(pool_file_output + "\n" + draw_output + "\n" + results_output, language="text")
             show_pool_draws(BASE)
 
         with tab_global:
@@ -129,20 +134,23 @@ def football_view():
 
     with tab_results:
         show_football_feedback(BASE)
+        show_pool_draw_results(BASE)
 
     with tab_update:
         st.write("Downloads the latest finished football matches (takes a few minutes).")
         if st.button("Update football data"):
             with st.spinner("Downloading the configured football leagues..."):
                 output = run_script("get_football_data.py")
-            st.code(output, language="text")
+                results_output = run_script("update_pool_results.py")
+            st.code(output + "\n" + results_output, language="text")
 
         st.caption("Updates actual results, rebuilds the model if the history changed, and saves a fresh forecast.")
         if st.button("Update, retrain, and predict"):
             with st.spinner("Refreshing completed matches..."):
                 data_output = run_script("get_football_data.py")
+                results_output = run_script("update_pool_results.py")
             st.subheader("Football data refresh")
-            st.code(data_output, language="text")
+            st.code(data_output + "\n" + results_output, language="text")
             with st.spinner("Training from completed results and making predictions..."):
                 prediction_output = run_script("predict_football_today.py")
             st.subheader("Updated football predictions")
