@@ -13,6 +13,7 @@ BRANCH = "main"
 FILES = [
     "app.py",
     "app_online.py",
+    "subscriber_access.py",
     "football_predictions_view.py",
     "football_market_odds.py",
     "football_feedback.py",
@@ -27,6 +28,8 @@ FILES = [
     "refresh_pool.py",
     "make_pool_file.py",
     "pool_draws.py",
+    "pool_tracking.py",
+    "update_pool_results.py",
     "event_time.py",
     "model_cache.py",
     "publish.py",
@@ -35,6 +38,7 @@ FILES = [
     "start_app.bat.txt.bat",
     "research/README.md",
     "research/backtests/compare_football_models.py",
+    "research/backtests/analyze_pool_h2h.py",
     "requirements.txt",
     "predictions_log.csv",
     "results_log.csv",
@@ -42,6 +46,8 @@ FILES = [
     "football_predictions_log.csv",
     "football_feedback_log.csv",
     "pool_picks.csv",
+    "pool_prediction_history.csv",
+    "pool_draw_results.csv",
 ]
 
 requested_files = sys.argv[1:]
