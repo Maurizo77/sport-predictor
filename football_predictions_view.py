@@ -5,14 +5,13 @@ import pandas as pd
 import streamlit as st
 from scipy.stats import poisson
 from sklearn.isotonic import IsotonicRegression
-from datetime import datetime
-from ucl_fixtures import get_ucl_fixtures
 from football_feedback import FEEDBACK_FILE, build_feedback, update_feedback_file
 from football_market_features import FEATURE_GROUPS
 from event_time import FOOTBALL_FEED_TIMEZONE, NIGERIA_TIMEZONE
 
 
-LEAGUE_NAMES = { "UCL"
+LEAGUE_NAMES = {
+    "UCL": "UEFA Champions League",
     "E0": "England Premier League",
     "SC0": "Scotland Premiership",
     "D1": "Germany Bundesliga",
@@ -31,6 +30,23 @@ REQUIRED_COLUMNS = {
     "P_OVER25", "P_BTTS", "EXP_HOME_GOALS", "EXP_AWAY_GOALS",
 }
 CALIBRATION_MIN_SAMPLES = 50
+
+
+def _h2h_record_text(row):
+    meetings = pd.to_numeric(row.get("H2H_MEETINGS"), errors="coerce")
+    draws = pd.to_numeric(row.get("H2H_DRAWS"), errors="coerce")
+    if pd.isna(meetings) or pd.isna(draws):
+        return "Not recorded"
+    if meetings == 0:
+        return "No prior meeting"
+    return f"{int(draws)}/{int(meetings)} draws"
+
+
+def _h2h_chain_text(value):
+    streak = pd.to_numeric(value, errors="coerce")
+    if pd.isna(streak):
+        return "Not recorded"
+    return f"{int(streak)} in a row" if streak >= 2 else "None"
 
 
 def show_football_predictions(base):
@@ -109,7 +125,7 @@ def show_football_predictions(base):
         "1X2 market reference %": ("P_HOME_MARKET", "P_DRAW_MARKET", "P_AWAY_MARKET"),
     }
     for label, columns in probability_sets.items():
-        if all(column in view.columns for column in columns):
+        if all(column in view.columns for column in columns) and view[list(columns)].notna().any().any():
             for column in columns:
                 view[column] = pd.to_numeric(view[column], errors="coerce")
             view[label] = view.apply(
@@ -130,11 +146,11 @@ def show_football_predictions(base):
     view["BTTS model %"] = view["P_BTTS"].map(
         lambda value: "—" if pd.isna(value) else str(int(round(value * 100))) + "%"
     )
-    if "P_OVER25_MARKET" in view.columns:
+    if "P_OVER25_MARKET" in view.columns and view["P_OVER25_MARKET"].notna().any():
         view["Over 2.5 market %"] = view["P_OVER25_MARKET"].map(
             lambda value: "—" if pd.isna(value) else str(int(round(value * 100))) + "%"
         )
-    if "P_BTTS_MARKET" in view.columns:
+    if "P_BTTS_MARKET" in view.columns and view["P_BTTS_MARKET"].notna().any():
         view["BTTS market %"] = view["P_BTTS_MARKET"].map(
             lambda value: "—" if pd.isna(value) else str(int(round(value * 100))) + "%"
         )
@@ -299,6 +315,12 @@ def show_football_predictions(base):
             ).dropna().items():
                 raw_probability = float(probability)
                 adjusted_probability = float(adjusted_probabilities[key].loc[row_index])
+                if (
+                    pd.isna(adjusted_probability)
+                    or raw_probability < confidence_floor
+                    or adjusted_probability < confidence_floor
+                ):
+                    continue
                 row = upcoming.loc[row_index]
                 overall_candidates.append({
                     "DATE": row["DATE"], "LEAGUE": row["LEAGUE"],
@@ -357,9 +379,9 @@ def show_football_predictions(base):
         )
         st.subheader(f"Top {len(overall)} mixed-feature fixture picks (up to 12)")
         st.caption(
-            "One selection per fixture, balanced across available feature groups and favoring higher adjusted estimates. "
-            "A lower estimate may appear to keep a mix of feature types. This summary can include picks below "
-            f"the {confidence_floor:.0%} feature-list filter. When a feature has at least "
+            "One selection per fixture, balanced across available feature groups and ranked by adjusted estimate. "
+            f"Every pick meets the {confidence_floor:.0%} minimum in both the base and adjusted estimates; "
+            "if fewer than 12 unique fixtures qualify, fewer are shown. When a feature has at least "
             f"{CALIBRATION_MIN_SAMPLES} completed forecasts with varied confidence and both outcomes, its probability is adjusted using prior outcomes; "
             "otherwise the model estimate is shown unchanged. Bookmaker odds do not affect this list."
         )
@@ -463,10 +485,13 @@ def show_football_predictions(base):
     if "MARKET_1X2_SOURCE" in view.columns and view["MARKET_1X2_SOURCE"].fillna("").astype(str).ne("").any():
         view["1X2 odds reference"] = view["MARKET_1X2_SOURCE"].replace("", "—").fillna("—")
         display_columns.append("1X2 odds reference")
+    view = view.sort_values("DATE", ascending=False).head(100)
+    st.caption("Showing the latest 100 saved fixtures. The full prediction log remains saved for training and result tracking.")
     st.dataframe(
         view[display_columns],
         hide_index=True,
         use_container_width=True,
+        height=420,
     )
 
     auxiliary_pairs = (
@@ -564,15 +589,28 @@ def show_pool_draws(base):
         st.error("The pool picks file is missing columns: " + ", ".join(missing))
         return
 
-    picks = pool.copy()
-    picks["MODEL"] = pd.to_numeric(picks["MODEL"], errors="coerce")
-    picks = picks.dropna(subset=["MODEL"]).sort_values("MODEL", ascending=False).head(2)
-    if picks.empty:
+    all_picks = pool.copy()
+    if len(all_picks) != 49:
+        st.warning(
+            f"The saved coupon has {len(all_picks)} rated fixtures, not 49. Refresh the full weekly coupon "
+            "before relying on the two-draw selection."
+        )
+    all_picks["MODEL"] = pd.to_numeric(all_picks["MODEL"], errors="coerce")
+    all_picks = all_picks.dropna(subset=["MODEL"]).sort_values("MODEL", ascending=False)
+    if all_picks.empty:
         st.info("No pool draw probabilities found. Refresh the current 49-fixture coupon.")
         return
+    picks = all_picks.head(2).copy()
     picks["League"] = picks["LEAGUE"].map(LEAGUE_NAMES).fillna(picks["LEAGUE"])
     picks["Match"] = picks["HomeTeam"].astype(str) + " vs " + picks["AwayTeam"].astype(str)
     picks["Model draw chance"] = (picks["MODEL"] * 100).round(0).astype(int).astype(str) + "%"
+    if {"H2H_MEETINGS", "H2H_DRAWS", "H2H_RECENT", "H2H_DRAW_STREAK"}.issubset(picks.columns):
+        picks["Past H2H"] = picks.apply(_h2h_record_text, axis=1)
+        picks["Recent H2H"] = picks["H2H_RECENT"].fillna("Not recorded")
+        picks["Draw chain"] = picks["H2H_DRAW_STREAK"].map(_h2h_chain_text)
+    if "FIXTURE_DATE" in picks:
+        fixture_date = pd.to_datetime(picks["FIXTURE_DATE"], errors="coerce")
+        picks["Date"] = fixture_date.dt.strftime("%Y-%m-%d").fillna("Date unavailable")
 
     st.subheader("Two draws from the current pool")
     st.caption(
@@ -580,7 +618,8 @@ def show_pool_draws(base):
         "model's draw estimates. Bookmaker draw prices are shown for reference only. "
         "Probabilities are estimates, not guarantees."
     )
-    columns = ["League", "Match", "Model draw chance"]
+    columns = (["Date"] if "Date" in picks else []) + ["League", "Match", "Model draw chance"]
+    columns += [column for column in ("Past H2H", "Recent H2H", "Draw chain") if column in picks]
     if "BOOK" in picks.columns:
         book = pd.to_numeric(picks["BOOK"], errors="coerce")
         picks["Bookmaker draw chance"] = book.map(
@@ -591,6 +630,120 @@ def show_pool_draws(base):
         picks[columns].head(2),
         hide_index=True,
         use_container_width=True,
+    )
+    if {"H2H_MEETINGS", "H2H_DRAWS", "H2H_RECENT", "H2H_DRAW_STREAK"}.issubset(all_picks.columns):
+        journal = all_picks.copy()
+        journal["Match"] = journal["HomeTeam"].astype(str) + " vs " + journal["AwayTeam"].astype(str)
+        journal["Model draw chance"] = (journal["MODEL"] * 100).round(0).astype(int).astype(str) + "%"
+        journal["Past H2H"] = journal.apply(_h2h_record_text, axis=1)
+        journal["Recent H2H"] = journal["H2H_RECENT"].fillna("Not recorded")
+        journal["Draw chain"] = journal["H2H_DRAW_STREAK"].map(_h2h_chain_text)
+        with st.expander("Head-to-head journal for this coupon"):
+            st.caption(
+                "Past same-league meetings only. Recent results are newest first: D = draw, "
+                "H = this coupon's home team won, A = this coupon's away team won. "
+                "This journal is context only and does not change the model ranking."
+            )
+            st.dataframe(
+                journal[["Match", "Model draw chance", "Past H2H", "Recent H2H", "Draw chain"]],
+                hide_index=True, use_container_width=True, height=420,
+            )
+
+
+def show_pool_draw_results(base):
+    """Score the two saved draw selections by coupon after match results arrive."""
+    results_path = os.path.join(base, "pool_draw_results.csv")
+    games_path = os.path.join(base, "football_games.csv")
+    if os.path.exists(games_path):
+        from pool_tracking import score_pool_predictions
+        history = score_pool_predictions(base)
+    else:
+        history = pd.DataFrame()
+    if history.empty and os.path.exists(results_path):
+        try:
+            history = pd.read_csv(results_path, encoding="utf-8-sig")
+        except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as error:
+            st.error(f"Could not read the saved pool results: {error}")
+            return
+    if history.empty:
+        st.info("Pool draw accuracy will appear after a weekly coupon is predicted and its results are refreshed.")
+        return
+    required = {"COUPON_ID", "DRAW_PICK", "DRAW_HIT", "MODEL", "LEAGUE", "HomeTeam", "AwayTeam", "ACTUAL_HOME_GOALS", "ACTUAL_AWAY_GOALS"}
+    if not required.issubset(history.columns):
+        st.error("The saved pool result history is missing accuracy fields. Predict the next coupon to start a complete record.")
+        return
+    history["MODEL"] = pd.to_numeric(history["MODEL"], errors="coerce")
+    history["DRAW_PICK"] = history["DRAW_PICK"].astype(str).str.strip().str.casefold().isin({"true", "1", "yes"})
+    history["DRAW_HIT"] = history["DRAW_HIT"].map(
+        lambda value: pd.NA if pd.isna(value) or str(value).strip().casefold() in {"", "nan", "none"}
+        else str(value).strip().casefold() in {"true", "1", "yes"}
+    ).astype("boolean")
+    for column in ("FIXTURE_DATE", "RESULT_DATE"):
+        if column in history:
+            history[column] = pd.to_datetime(history[column], errors="coerce")
+
+    selected = history[history["DRAW_PICK"]].copy()
+    if selected.empty:
+        st.info("No saved two-draw selections were found in the weekly pool history.")
+        return
+    scored = selected["DRAW_HIT"].notna()
+    correct = selected.loc[scored, "DRAW_HIT"].astype(bool)
+    st.subheader("Weekly pool draw accuracy")
+    a, b, c, d = st.columns(4)
+    a.metric("Draw picks settled", f"{int(scored.sum())} / {len(selected)}")
+    b.metric("Correct draws", f"{int(correct.sum())} / {len(correct)}" if len(correct) else "0 / 0")
+    brier_rows = history[history["DRAW_HIT"].notna() & history["MODEL"].notna()]
+    if len(brier_rows):
+        actual_draw = brier_rows["DRAW_HIT"].astype(float)
+        brier = ((brier_rows["MODEL"] - actual_draw) ** 2).mean()
+        c.metric("Brier (used prediction)", f"{brier:.3f}")
+    else:
+        c.metric("Brier (used prediction)", "—")
+    if "MODEL_RAW" in history:
+        history["MODEL_RAW"] = pd.to_numeric(history["MODEL_RAW"], errors="coerce")
+        raw_rows = history[history["DRAW_HIT"].notna() & history["MODEL_RAW"].notna()]
+        if len(raw_rows):
+            raw_brier = ((raw_rows["MODEL_RAW"] - raw_rows["DRAW_HIT"].astype(float)) ** 2).mean()
+            d.metric("Brier (raw model)", f"{raw_brier:.3f}")
+        else:
+            d.metric("Brier (raw model)", "—")
+    else:
+        d.metric("Brier (raw model)", "—")
+    st.caption("Only finished fixtures with matched dates and actual scores are counted. Brier scores use every archived coupon match; lower is better. Pool calibration uses only earlier coupons, after at least 200 settled matches.")
+
+    weekly_rows = []
+    for coupon_id, group in selected.groupby("COUPON_ID", dropna=False):
+        settled = group["DRAW_HIT"].notna()
+        hits = int(group.loc[settled, "DRAW_HIT"].astype(bool).sum())
+        weekly_rows.append({
+            "Coupon week": str(coupon_id), "Draws settled": f"{int(settled.sum())} / {len(group)}",
+            "Correct draws": f"{hits} / {int(settled.sum())}" if settled.any() else "Pending",
+            "Week status": "Complete" if settled.all() else "Waiting for remaining matches",
+        })
+    weekly = pd.DataFrame(weekly_rows).sort_values("Coupon week", ascending=False)
+    st.dataframe(weekly.head(16), hide_index=True, use_container_width=True)
+
+    selected["Date"] = selected.get("FIXTURE_DATE", pd.Series(pd.NaT, index=selected.index)).dt.strftime("%Y-%m-%d").fillna("Date unavailable")
+    selected["Match"] = selected["HomeTeam"].astype(str) + " vs " + selected["AwayTeam"].astype(str)
+    selected["Model draw chance"] = selected["MODEL"].map(lambda value: "—" if pd.isna(value) else f"{value:.0%}")
+    selected["Actual score"] = selected.apply(
+        lambda row: "Pending" if pd.isna(row["ACTUAL_HOME_GOALS"]) or pd.isna(row["ACTUAL_AWAY_GOALS"])
+        else f"{int(row['ACTUAL_HOME_GOALS'])}–{int(row['ACTUAL_AWAY_GOALS'])}", axis=1,
+    )
+    selected["Result"] = selected["DRAW_HIT"].map(
+        {True: "✓ Draw", False: "✗ Not a draw"}
+    ).fillna("Pending")
+    sort_columns = ["COUPON_ID"] + (["FIXTURE_DATE"] if "FIXTURE_DATE" in selected else [])
+    selected = selected.sort_values(sort_columns, ascending=[False] + ([True] if len(sort_columns) > 1 else []))
+    result_columns = ["COUPON_ID", "Date", "LEAGUE", "Match", "Model draw chance"]
+    if {"H2H_MEETINGS", "H2H_DRAWS", "H2H_RECENT", "H2H_DRAW_STREAK"}.issubset(selected.columns):
+        selected["Past H2H"] = selected.apply(_h2h_record_text, axis=1)
+        selected["Recent H2H"] = selected["H2H_RECENT"].fillna("Not recorded")
+        result_columns += ["Past H2H", "Recent H2H", "H2H_DRAW_STREAK"]
+    result_columns += ["Actual score", "Result"]
+    st.dataframe(
+        selected[result_columns].head(100),
+        hide_index=True, use_container_width=True, height=420,
     )
 
 
@@ -640,6 +793,18 @@ def show_football_feedback(base):
     c3.metric("Avg total-goal error", "—" if pd.isna(goal_mae) else f"{goal_mae:.2f} goals")
     c4.metric("Mean log loss", f"{feedback['LOG_LOSS'].mean():.3f}")
     c5.metric("Mean Brier score", f"{feedback['BRIER_SCORE'].mean():.3f}")
+    actual_outcome = feedback["ACTUAL_OUTCOME"].astype(str)
+    always_home = actual_outcome.eq("Home win")
+    recent_feedback = feedback.copy()
+    recent_feedback["DATE"] = pd.to_datetime(recent_feedback["DATE"], errors="coerce")
+    recent_feedback = recent_feedback.sort_values("DATE").tail(50)
+    scored_dates = pd.to_datetime(feedback["DATE"], errors="coerce").dropna()
+    if not scored_dates.empty:
+        st.caption(
+            f"Scored date range: {scored_dates.min():%Y-%m-%d} to {scored_dates.max():%Y-%m-%d}. "
+            f"Latest {len(recent_feedback)} 1X2 accuracy: {recent_feedback['CORRECT'].mean():.1%} "
+            f"({int(recent_feedback['CORRECT'].sum())}/{len(recent_feedback)})."
+        )
 
     market_columns = ["P_HOME_MARKET", "P_DRAW_MARKET", "P_AWAY_MARKET"]
     if set(market_columns + ["ACTUAL_OUTCOME"]).issubset(feedback.columns):
@@ -693,6 +858,11 @@ def show_football_feedback(base):
         "Prediction market": "Full-time result (1X2)", "Matches scored": completed,
         "Correct": int(feedback["CORRECT"].sum()), "Accuracy": feedback["CORRECT"].mean(),
     })
+    score_rows.append({
+        "Prediction market": "Simple baseline (always home win)",
+        "Matches scored": completed, "Correct": int(always_home.sum()),
+        "Accuracy": always_home.mean(),
+    })
     if "BEST_PICK_CORRECT" in feedback:
         best = feedback["BEST_PICK_CORRECT"].dropna().astype(bool)
         if not best.empty:
@@ -740,6 +910,15 @@ def show_football_feedback(base):
             hide_index=True, use_container_width=True,
         )
 
+    if "MODEL_VERSION" in feedback and feedback["MODEL_VERSION"].notna().any():
+        version_summary = feedback.groupby("MODEL_VERSION", dropna=False)["CORRECT"].agg(
+            Matches="size", Correct="sum", Accuracy="mean"
+        ).reset_index()
+        version_summary["Accuracy"] = version_summary["Accuracy"].map(lambda value: f"{value:.1%}")
+        with st.expander("Results by recorded model version"):
+            st.caption("Older saved forecasts without version labels are unversioned and are not a clean comparison against the current version.")
+            st.dataframe(version_summary, hide_index=True, use_container_width=True)
+
     st.markdown("**Completed selections by feature**")
     st.caption(
         f"Each row is scored against its own result when available. The accuracy tables use the current "
@@ -756,13 +935,16 @@ def show_football_feedback(base):
             f"{group} — {correct_count} of {len(history)} correct at {confidence_floor:.0%}+"
         ):
             scored_history = history.copy()
-            scored_history["Date"] = pd.to_datetime(scored_history["DATE"], errors="coerce").dt.strftime("%Y-%m-%d")
+            scored_history["DATE"] = pd.to_datetime(scored_history["DATE"], errors="coerce")
+            scored_history = scored_history.sort_values("DATE", ascending=False).head(100)
+            scored_history["Date"] = scored_history["DATE"].dt.strftime("%Y-%m-%d")
             scored_history["Model confidence"] = scored_history["Model confidence"].map(lambda value: f"{value:.0%}")
             scored_history["Match"] = scored_history["HOME"].astype(str) + " vs " + scored_history["AWAY"].astype(str)
             st.dataframe(
                 scored_history[["Date", "LEAGUE", "Match", "Selection", "Model confidence", "Feature result", "Actual score"]],
-                hide_index=True, use_container_width=True,
+                hide_index=True, use_container_width=True, height=420,
             )
+            st.caption("Showing the latest 100 scored selections for this feature; the complete history is retained for calibration.")
 
     error_labels = {
         "HOME_GOAL_ERROR": "Home goals", "AWAY_GOAL_ERROR": "Away goals",
@@ -907,50 +1089,11 @@ def show_football_feedback(base):
     recent_columns.append("Total-goal error")
     if "ODDS_SOURCE" in recent.columns:
         recent_columns.append("ODDS_SOURCE")
-    st.caption(f"Completed forecast record ({len(recent)} matches), newest first")
-    st.dataframe(recent[recent_columns], hide_index=True, use_container_width=True)
-
-
-
-if __name__ == "__main__":
-    test_df = append_ucl_fixtures()
-    print(test_df[["Date", "Time", "League", "HomeTeam", "AwayTeam"]])
-def append_ucl_fixtures(fixtures_df=None, target_date=None):
-    """Append today's UCL fixtures to a fixtures DataFrame (or return UCL alone)."""
-    date_str = target_date or datetime.now().strftime("%Y-%m-%d")
-    ucl_df = get_ucl_fixtures(target_date=date_str)
-
-    if fixtures_df is None or fixtures_df.empty:
-        return ucl_df
-
-    if ucl_df.empty:
-        return fixtures_df
-
-    aligned = ucl_df.copy()
-    for col in fixtures_df.columns:
-        if col not in aligned.columns:
-            aligned[col] = None
-
-    return pd.concat([fixtures_df, aligned[fixtures_df.columns]], ignore_index=True)   
-def append_ucl_fixtures(fixtures_df=None, target_date=None):
-    """Append today's UCL fixtures to a fixtures DataFrame (or return UCL alone)."""
-    date_str = target_date or datetime.now().strftime("%Y-%m-%d")
-    ucl_df = get_ucl_fixtures(target_date=date_str)
-
-    if fixtures_df is None or fixtures_df.empty:
-        return ucl_df
-
-    if ucl_df.empty:
-        return fixtures_df
-
-    aligned = ucl_df.copy()
-    for col in fixtures_df.columns:
-        if col not in aligned.columns:
-            aligned[col] = None
-
-    return pd.concat([fixtures_df, aligned[fixtures_df.columns]], ignore_index=True)
-
-
-if __name__ == "__main__":
-    test_df = append_ucl_fixtures()
-    print(test_df[["Date", "Time", "League", "HomeTeam", "AwayTeam"]])
+    st.caption(f"Completed forecast record ({len(recent)} matches), newest first. Showing up to the latest 100 here; the complete history remains in the feedback CSV.")
+    st.dataframe(recent[recent_columns].head(100), hide_index=True, use_container_width=True, height=420)
+    st.download_button(
+        "Download complete football feedback history",
+        data=feedback.to_csv(index=False).encode("utf-8"),
+        file_name="football_feedback_log.csv",
+        mime="text/csv",
+    )
