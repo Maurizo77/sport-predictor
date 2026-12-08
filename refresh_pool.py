@@ -47,6 +47,7 @@ def main():
             "Fix the unmatched team names before rating the coupon."
         )
     run_step("pool_draws.py")
+    run_step("update_pool_results.py")
 
 
 if __name__ == "__main__":
