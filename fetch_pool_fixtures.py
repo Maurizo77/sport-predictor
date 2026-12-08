@@ -134,6 +134,8 @@ def main():
         coupon_date, coupon_url, label = next_coupon_url(index_html)
         fixtures = parse_fixtures(download(coupon_url))
         save_fixtures(fixtures)
+        with open(os.path.join(BASE, "pool_coupon_date.txt"), "w", encoding="utf-8") as handle:
+            handle.write(coupon_date.isoformat() + "\n")
     except Exception as error:
         print("Could not refresh the weekly pool coupon:", type(error).__name__, str(error))
         raise SystemExit(1)
