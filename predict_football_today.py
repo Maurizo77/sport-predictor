@@ -10,9 +10,9 @@ from sklearn.linear_model import PoissonRegressor
 from sklearn.isotonic import IsotonicRegression
 
 from model_cache import load_model_cache, save_model_cache
-from football_market_odds import fetch_football_market_odds
 from football_feedback import build_feedback
 from football_market_features import FEATURE_GROUPS
+from ucl_fixtures import get_ucl_fixtures, resolve_team_name
 from event_time import (
     FOOTBALL_FEED_TIMEZONE,
     TIME_UNAVAILABLE,
@@ -31,6 +31,7 @@ DAYS_AHEAD = 14
 MIN_TOP_PICK_CONFIDENCE = 0.70
 CACHE_NAME = "football_training.joblib"
 CACHE_VERSION = 4
+MODEL_VERSION = "football-poisson-form-elo-v1"
 
 FORM_TARGETS = {
     "GF": ("FTHG", "FTAG"), "GA": ("FTAG", "FTHG"),
@@ -239,11 +240,25 @@ if "Time" not in fixtures.columns:
 fixtures["Date"] = pd.to_datetime(
     fixtures["Date"], dayfirst=True, format="mixed", errors="coerce"
 )
+ucl_fixtures = get_ucl_fixtures(days_ahead=DAYS_AHEAD)
+if not ucl_fixtures.empty:
+    ucl_fixtures["Date"] = pd.to_datetime(
+        ucl_fixtures["Date"], dayfirst=True, format="mixed", errors="coerce"
+    )
+    for column in fixtures.columns:
+        if column not in ucl_fixtures.columns:
+            ucl_fixtures[column] = np.nan
+    for column in ucl_fixtures.columns:
+        if column not in fixtures.columns:
+            fixtures[column] = np.nan
+    fixtures = pd.concat(
+        [fixtures, ucl_fixtures[fixtures.columns]], ignore_index=True
+    )
 today = pd.Timestamp.now(tz=FOOTBALL_FEED_TIMEZONE).normalize().tz_localize(None)
 fixtures = fixtures[
     (fixtures["Date"] >= today)
     & (fixtures["Date"] <= today + pd.Timedelta(days=DAYS_AHEAD))
-    & (fixtures["Div"].isin(trained["league_codes"]))
+    & (fixtures["Div"].isin(trained["league_codes"]) | (fixtures["Div"] == "UCL"))
 ]
 if fixtures.empty:
     print("No fixtures in the next", DAYS_AHEAD, "days for our leagues.")
@@ -251,17 +266,16 @@ if fixtures.empty:
 
 rows = []
 for fx in fixtures.itertuples():
-    if fx.HomeTeam not in latest_form.index or fx.AwayTeam not in latest_form.index:
+    home_team = resolve_team_name(fx.HomeTeam, latest_form.index)
+    away_team = resolve_team_name(fx.AwayTeam, latest_form.index)
+    if home_team is None or away_team is None:
         print("Skipping", fx.HomeTeam, "vs", fx.AwayTeam, "(team name not found in our data)")
         continue
     row = {
         "DATE": fx.Date.date(),
         "LEAGUE": fx.Div,
-        "HOME": fx.HomeTeam,
-        "AWAY": fx.AwayTeam,
-        "ODDS_HOME": getattr(fx, "B365H", getattr(fx, "OddsHome", np.nan)),
-        "ODDS_DRAW": getattr(fx, "B365D", getattr(fx, "OddsDraw", np.nan)),
-        "ODDS_AWAY": getattr(fx, "B365A", getattr(fx, "OddsAway", np.nan)),
+        "HOME": home_team,
+        "AWAY": away_team,
         "EVENT_TIME_WAT": football_event_time_wat(
             fx.Date,
             fx.Time,
@@ -269,9 +283,9 @@ for fx in fixtures.itertuples():
         ),
     }
     for c in stats:
-        row["H_" + c] = latest_form.loc[fx.HomeTeam, c]
-        row["A_" + c] = latest_form.loc[fx.AwayTeam, c]
-    row["ELO_DIFF"] = (ratings.get(fx.HomeTeam, 1500) - ratings.get(fx.AwayTeam, 1500)) / 100
+        row["H_" + c] = latest_form.loc[home_team, c]
+        row["A_" + c] = latest_form.loc[away_team, c]
+    row["ELO_DIFF"] = (ratings.get(home_team, 1500) - ratings.get(away_team, 1500)) / 100
     rows.append(row)
 
 X = pd.DataFrame(rows).dropna(subset=features).reset_index(drop=True)
@@ -279,12 +293,11 @@ if X.empty:
     print("No matches could be predicted.")
     raise SystemExit
 
-market_odds = fetch_football_market_odds(X)
-X = pd.concat([X, market_odds], axis=1)
-if market_odds["P_OVER25_MARKET"].notna().any():
-    print("Bookmaker over/under 2.5 odds found for", int(market_odds["P_OVER25_MARKET"].notna().sum()), "matches.")
-if market_odds["P_BTTS_MARKET"].notna().any():
-    print("Bookmaker BTTS odds found for", int(market_odds["P_BTTS_MARKET"].notna().sum()), "matches.")
+for column in (
+    "P_OVER25_MARKET", "P_BTTS_MARKET", "OVER25_BOOKS", "BTTS_BOOKS",
+    "OVER25_SOURCE", "BTTS_SOURCE",
+):
+    X[column] = np.nan if column.startswith("P_") else (0 if column.endswith("BOOKS") else "")
 
 lam_home = home_model.predict(X[features])
 lam_away = away_model.predict(X[features])
@@ -376,24 +389,16 @@ p_home, p_draw, p_away = p_home / norm, p_draw / norm, p_away / norm
 p_home_model, p_draw_model, p_away_model = p_home.copy(), p_draw.copy(), p_away.copy()
 
 # Keep no-margin bookmaker probabilities as an independent market reference.
-odds = X[["ODDS_HOME", "ODDS_DRAW", "ODDS_AWAY"]].apply(
-    pd.to_numeric, errors="coerce"
-).to_numpy(dtype=float)
-odds_available = np.isfinite(odds).all(axis=1) & (odds > 1).all(axis=1)
-market_probs = np.full_like(odds, np.nan, dtype=float)
-if odds_available.any():
-    implied = 1 / odds[odds_available]
-    market_probs[odds_available] = implied / implied.sum(axis=1, keepdims=True)
+odds_available = np.zeros(len(X), dtype=bool)
+market_probs = np.full((len(X), 3), np.nan, dtype=float)
 outcome_source = np.full(len(X), "Poisson model", dtype=object)
 p_o15 = (grid * (i + j > 1.5)).sum(axis=(1, 2))
 p_o25 = (grid * (i + j > 2.5)).sum(axis=(1, 2))
 p_o35 = (grid * (i + j > 3.5)).sum(axis=(1, 2))
 p_btts = (grid * ((i > 0) & (j > 0))).sum(axis=(1, 2))
 p_o25_model, p_btts_model = p_o25.copy(), p_btts.copy()
-p_o25_market = pd.to_numeric(X["P_OVER25_MARKET"], errors="coerce").to_numpy(dtype=float)
-p_btts_market = pd.to_numeric(X["P_BTTS_MARKET"], errors="coerce").to_numpy(dtype=float)
-has_o25_market = np.isfinite(p_o25_market)
-has_btts_market = np.isfinite(p_btts_market)
+p_o25_market = np.full(len(X), np.nan, dtype=float)
+p_btts_market = np.full(len(X), np.nan, dtype=float)
 
 # Learn a probability correction from the model's own saved forecasts and
 # completed results. Only forecasts from before today are eligible, and the
@@ -502,6 +507,7 @@ bet_probs = [best_by_index[k][1] for k in range(len(X))]
 bet_sources = [best_by_index[k][2] for k in range(len(X))]
 
 log = pd.DataFrame({
+    "MODEL_VERSION": MODEL_VERSION,
     "DATE": X["DATE"], "EVENT_TIME_WAT": X["EVENT_TIME_WAT"],
     "LEAGUE": X["LEAGUE"], "HOME": X["HOME"], "AWAY": X["AWAY"],
     "P_HOME": p_home.round(3), "P_DRAW": p_draw.round(3), "P_AWAY": p_away.round(3),
