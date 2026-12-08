@@ -16,6 +16,7 @@ DATA_FILE = os.path.join(BASE, "nba_games.csv")
 LOG_FILE = os.path.join(BASE, "predictions_log.csv")
 CACHE_NAME = "nba_models.joblib"
 CACHE_VERSION = 1
+MODEL_VERSION = "nba-logistic-form-elo-v1"
 
 
 def train_models():
@@ -154,6 +155,7 @@ predictions["PICK"] = [
         predictions["HOME"], predictions["AWAY"], win_prob
     )
 ]
+predictions["MODEL_VERSION"] = MODEL_VERSION
 predictions["HOME_WIN_PROB"] = win_prob.round(3)
 predictions["PRED_TOTAL"] = total_pred.round(1)
 
@@ -168,7 +170,7 @@ for _, row in predictions.iterrows():
     )
 
 log = predictions[
-    ["GAME_ID", "HOME", "AWAY", "PICK", "HOME_WIN_PROB", "PRED_TOTAL", "EVENT_TIME_WAT"]
+    ["GAME_ID", "HOME", "AWAY", "PICK", "HOME_WIN_PROB", "PRED_TOTAL", "EVENT_TIME_WAT", "MODEL_VERSION"]
 ].copy()
 log.insert(0, "DATE", board["gameDate"])
 if os.path.exists(LOG_FILE):
