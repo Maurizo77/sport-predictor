@@ -7,9 +7,11 @@ from football_predictions_view import (
     show_football_feedback,
     show_football_predictions,
     show_pool_draws,
+    show_pool_draw_results,
 )
 from results_view import show_results
 from team_names import full
+from subscriber_access import require_active_subscriber
 
 DEVELOPER = "ENGR Maurizo"
 APP_NAME = "Sports Predictor"
@@ -17,6 +19,7 @@ APP_NAME = "Sports Predictor"
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 st.set_page_config(page_title=APP_NAME + " by " + DEVELOPER, page_icon="🏆")
+require_active_subscriber()
 st.title("🏆 " + APP_NAME)
 st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
 
@@ -55,6 +58,7 @@ def football_view():
         show_football_predictions(BASE)
     with tab_results:
         show_football_feedback(BASE)
+        show_pool_draw_results(BASE)
 
 
 sport = st.radio("Sport", ["Basketball (NBA)", "Football"], horizontal=True)
