@@ -1,4 +1,4 @@
-"""Fail-closed subscriber gate for the read-only hosted app."""
+"""Temporary subscriber-access switch for the hosted app."""
 
 from datetime import date, datetime
 import os
@@ -6,11 +6,18 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
+# Temporary public access while hosted OIDC settings are being prepared.
+# Set this to True to restore the subscriber check after [auth] and
+# [SUBSCRIBERS] have been added to the hosting provider's Secrets.
+SUBSCRIBER_ACCESS_ENABLED = False
+
 
 def require_active_subscriber(allow_local_dev=False):
     """Allow signed-in emails with an active expiry date in Streamlit secrets."""
     if allow_local_dev and os.environ.get("APP_LOCAL_DEV_BYPASS") == "1":
         return "local developer"
+    if not SUBSCRIBER_ACCESS_ENABLED:
+        return "public access temporarily enabled"
 
     try:
         auth_configured = bool(st.secrets.get("auth"))
