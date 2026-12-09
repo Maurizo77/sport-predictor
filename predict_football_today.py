@@ -11,7 +11,7 @@ from sklearn.isotonic import IsotonicRegression
 
 from model_cache import load_model_cache, save_model_cache
 from football_feedback import build_feedback
-from football_market_features import FEATURE_GROUPS
+from football_market_features import ACTIVE_FEATURE_GROUPS
 from ucl_fixtures import get_ucl_fixtures, resolve_team_name
 from event_time import (
     FOOTBALL_FEED_TIMEZONE,
@@ -31,7 +31,7 @@ DAYS_AHEAD = 14
 MIN_TOP_PICK_CONFIDENCE = 0.70
 CACHE_NAME = "football_training.joblib"
 CACHE_VERSION = 4
-MODEL_VERSION = "football-poisson-form-elo-v1"
+MODEL_VERSION = "football-poisson-form-elo-v1-lines25plus"
 
 FORM_TARGETS = {
     "GF": ("FTHG", "FTAG"), "GA": ("FTAG", "FTHG"),
@@ -365,11 +365,28 @@ total_yellow_cards = exp_home_yellow_cards + exp_away_yellow_cards
 total_fouls = exp_home_fouls + exp_away_fouls
 total_offsides = exp_home_offsides + exp_away_offsides
 p_over85_corners = poisson_over_probability(total_corners, 9)
-p_over215_shots = poisson_over_probability(total_shots, 22)
 p_over75_shots_on_target = poisson_over_probability(total_shots_on_target, 8)
 p_over35_yellow_cards = poisson_over_probability(total_yellow_cards, 4)
-p_over215_fouls = poisson_over_probability(total_fouls, 22)
 p_over25_offsides = poisson_over_probability(total_offsides, 3)
+count_line_specs = (("255", 26), ("265", 27), ("275", 28), ("285", 29), ("295", 30), ("305", 31))
+p_over_shots_by_line = {
+    suffix: poisson_over_probability(total_shots, minimum_count)
+    for suffix, minimum_count in count_line_specs
+}
+p_over_fouls_by_line = {
+    suffix: poisson_over_probability(total_fouls, minimum_count)
+    for suffix, minimum_count in count_line_specs
+}
+line_probability_columns = {}
+for suffix, _minimum_count in count_line_specs:
+    shots_probability = p_over_shots_by_line[suffix]
+    fouls_probability = p_over_fouls_by_line[suffix]
+    line_probability_columns.update({
+        f"P_OVER{suffix}_SHOTS": np.round(shots_probability, 3),
+        f"P_UNDER{suffix}_SHOTS": np.round(1 - shots_probability, 3),
+        f"P_OVER{suffix}_FOULS": np.round(fouls_probability, 3),
+        f"P_UNDER{suffix}_FOULS": np.round(1 - fouls_probability, 3),
+    })
 
 goals = np.arange(0, 11)
 grid = (
@@ -534,16 +551,12 @@ log = pd.DataFrame({
     "P_UNDER85_CORNERS": np.round(1 - p_over85_corners, 3),
     "EXP_HOME_SHOTS": np.round(exp_home_shots, 2),
     "EXP_AWAY_SHOTS": np.round(exp_away_shots, 2),
-    "P_OVER215_SHOTS": np.round(p_over215_shots, 3),
-    "P_UNDER215_SHOTS": np.round(1 - p_over215_shots, 3),
     "EXP_HOME_SHOTS_ON_TARGET": np.round(exp_home_shots_on_target, 2),
     "EXP_AWAY_SHOTS_ON_TARGET": np.round(exp_away_shots_on_target, 2),
     "EXP_HOME_FOULS": np.round(exp_home_fouls, 2), "EXP_AWAY_FOULS": np.round(exp_away_fouls, 2),
     "EXP_HOME_OFFSIDES": np.round(exp_home_offsides, 2), "EXP_AWAY_OFFSIDES": np.round(exp_away_offsides, 2),
     "P_OVER75_SHOTS_ON_TARGET": np.round(p_over75_shots_on_target, 3),
     "P_UNDER75_SHOTS_ON_TARGET": np.round(1 - p_over75_shots_on_target, 3),
-    "P_OVER215_FOULS": np.round(p_over215_fouls, 3),
-    "P_UNDER215_FOULS": np.round(1 - p_over215_fouls, 3),
     "P_OVER25_OFFSIDES": np.round(p_over25_offsides, 3),
     "P_UNDER25_OFFSIDES": np.round(1 - p_over25_offsides, 3),
     "EXP_HOME_HT_GOALS": np.round(exp_home_ht_goals, 2),
@@ -562,6 +575,7 @@ log = pd.DataFrame({
     "EXP_AWAY_RED_CARDS": np.round(exp_away_red_cards, 3),
     "P_ANY_RED_CARD": np.round(p_any_red_card, 3),
     "P_NO_RED_CARD": np.round(1 - p_any_red_card, 3),
+    **line_probability_columns,
     "ODDS_SOURCE": outcome_source,
     "MARKET_1X2_SOURCE": np.where(odds_available, "Fixture bookmaker odds reference", ""),
     "BEST_PICK": bet_picks, "BEST_PICK_PROB": np.round(bet_probs, 3),
@@ -611,7 +625,7 @@ print("Selections meeting the default feature confidence threshold:")
 saved_forecasts = pd.read_csv(LOG_FILE)
 saved_forecasts["DATE"] = pd.to_datetime(saved_forecasts["DATE"], errors="coerce")
 saved_forecasts = saved_forecasts[saved_forecasts["DATE"] >= today]
-for group, markets in FEATURE_GROUPS.items():
+for group, markets in ACTIVE_FEATURE_GROUPS.items():
     count = 0
     match_keys = set()
     for _key, _label, probability_column, _actual_event in markets:
