@@ -6,7 +6,7 @@ import streamlit as st
 from scipy.stats import poisson
 from sklearn.isotonic import IsotonicRegression
 from football_feedback import FEEDBACK_FILE, build_feedback, update_feedback_file
-from football_market_features import FEATURE_GROUPS
+from football_market_features import ACTIVE_FEATURE_GROUPS, FEATURE_GROUPS
 from event_time import FOOTBALL_FEED_TIMEZONE, NIGERIA_TIMEZONE
 
 
@@ -214,7 +214,7 @@ def show_football_predictions(base):
     latest_date = view["DATE"].max().strftime("%Y-%m-%d")
     c1, c2, c3 = st.columns(3)
     c1.metric("Fixtures screened", len(upcoming))
-    c2.metric("Prediction features", len(FEATURE_GROUPS))
+    c2.metric("Prediction features", len(ACTIVE_FEATURE_GROUPS))
     c3.metric("Latest prediction date", latest_date)
 
     if not historical_feedback.empty:
@@ -296,6 +296,12 @@ def show_football_predictions(base):
         if positive in adjusted_probabilities and negative in adjusted_probabilities:
             adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
             calibration_applied[negative] = calibration_applied.get(positive, False)
+    for prefix in ("shots", "fouls"):
+        for suffix in ("255", "265", "275", "285", "295", "305"):
+            positive, negative = f"{prefix}_over{suffix}", f"{prefix}_under{suffix}"
+            if positive in adjusted_probabilities and negative in adjusted_probabilities:
+                adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
+                calibration_applied[negative] = calibration_applied.get(positive, False)
 
     confidence_floor = st.slider(
         "Minimum model confidence in feature lists", min_value=50, max_value=95,
@@ -303,10 +309,11 @@ def show_football_predictions(base):
     ) / 100
     st.caption(
         "Open a feature heading to see qualifying upcoming selections ranked by confidence. "
+        "For shots and fouls, choose the exact 25.5-or-higher line offered by your betting site. "
         "One match can appear under several features. Confidence is an estimate, not a guarantee."
     )
     overall_candidates = []
-    for group, markets in FEATURE_GROUPS.items():
+    for group, markets in ACTIVE_FEATURE_GROUPS.items():
         for key, label, probability_column, _actual_event in markets:
             if probability_column not in upcoming.columns:
                 continue
@@ -395,7 +402,7 @@ def show_football_predictions(base):
     else:
         st.info("No upcoming fixture predictions are available.")
 
-    for group, markets in FEATURE_GROUPS.items():
+    for group, markets in ACTIVE_FEATURE_GROUPS.items():
         selections = []
         for key, label, probability_column, _actual_event in markets:
             if probability_column not in upcoming.columns:
@@ -508,14 +515,17 @@ def show_football_predictions(base):
     auxiliary_columns += [
         "P_FIRST_HALF_GOAL", "P_FIRST_HALF_2PLUS", "P_ANY_RED_CARD",
         "P_HT_HOME", "P_HT_DRAW", "P_HT_AWAY", "P_OVER85_CORNERS",
-        "P_OVER215_SHOTS", "P_OVER75_SHOTS_ON_TARGET", "P_OVER35_YELLOW_CARDS",
-        "P_OVER215_FOULS", "P_OVER25_OFFSIDES",
+        "P_OVER255_SHOTS", "P_OVER275_SHOTS", "P_OVER75_SHOTS_ON_TARGET",
+        "P_OVER35_YELLOW_CARDS", "P_OVER255_FOULS", "P_OVER275_FOULS",
+        "P_OVER25_OFFSIDES",
     ]
     if any(column in view.columns for column in auxiliary_columns):
         with st.expander("Additional match-stat predictions (model estimates)"):
             st.caption(
                 "These estimates come from historical match statistics; bookmaker odds do not drive them. "
-                "Count-based chances use a Poisson approximation and are estimates. "
+                "Shots and fouls include exact 25.5-to-30.5 line probabilities; use the line your site offers. "
+                "The old 21.5 shot/foul forecasts remain in historical results only. Count-based chances "
+                "use a Poisson approximation and are estimates. "
                 "The current history has half-time totals but not goal timestamps, so goals in the first "
                 "5, 10, 15, or 20 minutes cannot yet be estimated reliably."
             )
@@ -544,10 +554,12 @@ def show_football_predictions(base):
                 ("P_FIRST_HALF_2PLUS", "Chance of 2+ first-half goals"),
                 ("P_ANY_RED_CARD", "Chance of any red card"),
                 ("P_OVER85_CORNERS", "Chance of over 8.5 corners"),
-                ("P_OVER215_SHOTS", "Chance of over 21.5 shots"),
+                ("P_OVER255_SHOTS", "Chance of over 25.5 shots"),
+                ("P_OVER275_SHOTS", "Chance of over 27.5 shots"),
                 ("P_OVER75_SHOTS_ON_TARGET", "Chance of over 7.5 shots on target"),
                 ("P_OVER35_YELLOW_CARDS", "Chance of over 3.5 yellow cards"),
-                ("P_OVER215_FOULS", "Chance of over 21.5 fouls"),
+                ("P_OVER255_FOULS", "Chance of over 25.5 fouls"),
+                ("P_OVER275_FOULS", "Chance of over 27.5 fouls"),
                 ("P_OVER25_OFFSIDES", "Chance of over 2.5 offsides"),
             ):
                 if column in auxiliary.columns:
