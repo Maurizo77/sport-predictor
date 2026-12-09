@@ -11,7 +11,7 @@ from sklearn.isotonic import IsotonicRegression
 
 from model_cache import load_model_cache, save_model_cache
 from football_feedback import build_feedback
-from football_market_features import ACTIVE_FEATURE_GROUPS
+from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS
 from ucl_fixtures import get_ucl_fixtures, resolve_team_name
 from event_time import (
     FOOTBALL_FEED_TIMEZONE,
@@ -31,7 +31,7 @@ DAYS_AHEAD = 14
 MIN_TOP_PICK_CONFIDENCE = 0.70
 CACHE_NAME = "football_training.joblib"
 CACHE_VERSION = 4
-MODEL_VERSION = "football-poisson-form-elo-v1-lines25plus"
+MODEL_VERSION = "football-poisson-form-elo-v1-flex-count-lines"
 
 FORM_TARGETS = {
     "GF": ("FTHG", "FTAG"), "GA": ("FTAG", "FTHG"),
@@ -368,17 +368,16 @@ p_over85_corners = poisson_over_probability(total_corners, 9)
 p_over75_shots_on_target = poisson_over_probability(total_shots_on_target, 8)
 p_over35_yellow_cards = poisson_over_probability(total_yellow_cards, 4)
 p_over25_offsides = poisson_over_probability(total_offsides, 3)
-count_line_specs = (("255", 26), ("265", 27), ("275", 28), ("285", 29), ("295", 30), ("305", 31))
 p_over_shots_by_line = {
     suffix: poisson_over_probability(total_shots, minimum_count)
-    for suffix, minimum_count in count_line_specs
+    for suffix, minimum_count in COUNT_LINE_SPECS
 }
 p_over_fouls_by_line = {
     suffix: poisson_over_probability(total_fouls, minimum_count)
-    for suffix, minimum_count in count_line_specs
+    for suffix, minimum_count in COUNT_LINE_SPECS
 }
 line_probability_columns = {}
-for suffix, _minimum_count in count_line_specs:
+for suffix, _minimum_count in COUNT_LINE_SPECS:
     shots_probability = p_over_shots_by_line[suffix]
     fouls_probability = p_over_fouls_by_line[suffix]
     line_probability_columns.update({
