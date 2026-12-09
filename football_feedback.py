@@ -229,6 +229,16 @@ def build_feedback(base):
             required = (home_stat, away_stat)
             actual_events[prefix + "_OVER"] = event_series(total >= cutoff, required)
             actual_events[prefix + "_UNDER"] = event_series(total < cutoff, required)
+    count_line_specs = (("255", 26), ("265", 27), ("275", 28), ("285", 29), ("295", 30), ("305", 31))
+    for prefix, home_stat, away_stat in (
+        ("SHOTS", "HS", "AS"), ("FOULS", "HF", "AF")
+    ):
+        if {home_stat, away_stat}.issubset(merged.columns):
+            total = merged[home_stat] + merged[away_stat]
+            required = (home_stat, away_stat)
+            for suffix, minimum_count in count_line_specs:
+                actual_events[f"{prefix}_OVER{suffix}"] = event_series(total >= minimum_count, required)
+                actual_events[f"{prefix}_UNDER{suffix}"] = event_series(total < minimum_count, required)
     for feature_key, source_key in {
         "CORNERS_OVER85": "CORNERS_OVER", "CORNERS_UNDER85": "CORNERS_UNDER",
         "SHOTS_OVER215": "SHOTS_OVER", "SHOTS_UNDER215": "SHOTS_UNDER",
