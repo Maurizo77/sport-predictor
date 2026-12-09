@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 
-from football_market_features import FEATURE_GROUPS
+from football_market_features import COUNT_LINE_SPECS, FEATURE_GROUPS
 
 
 PREDICTIONS_FILE = "football_predictions_log.csv"
@@ -229,14 +229,13 @@ def build_feedback(base):
             required = (home_stat, away_stat)
             actual_events[prefix + "_OVER"] = event_series(total >= cutoff, required)
             actual_events[prefix + "_UNDER"] = event_series(total < cutoff, required)
-    count_line_specs = (("255", 26), ("265", 27), ("275", 28), ("285", 29), ("295", 30), ("305", 31))
     for prefix, home_stat, away_stat in (
         ("SHOTS", "HS", "AS"), ("FOULS", "HF", "AF")
     ):
         if {home_stat, away_stat}.issubset(merged.columns):
             total = merged[home_stat] + merged[away_stat]
             required = (home_stat, away_stat)
-            for suffix, minimum_count in count_line_specs:
+            for suffix, minimum_count in COUNT_LINE_SPECS:
                 actual_events[f"{prefix}_OVER{suffix}"] = event_series(total >= minimum_count, required)
                 actual_events[f"{prefix}_UNDER{suffix}"] = event_series(total < minimum_count, required)
     for feature_key, source_key in {
