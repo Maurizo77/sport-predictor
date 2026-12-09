@@ -6,7 +6,7 @@ import streamlit as st
 from scipy.stats import poisson
 from sklearn.isotonic import IsotonicRegression
 from football_feedback import FEEDBACK_FILE, build_feedback, update_feedback_file
-from football_market_features import ACTIVE_FEATURE_GROUPS, FEATURE_GROUPS
+from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, FEATURE_GROUPS
 from event_time import FOOTBALL_FEED_TIMEZONE, NIGERIA_TIMEZONE
 
 
@@ -171,15 +171,30 @@ def show_football_predictions(base):
         "P_NO_FIRST_HALF_GOAL": "P_FIRST_HALF_GOAL",
         "P_FIRST_HALF_UNDER15": "P_FIRST_HALF_2PLUS",
         "P_UNDER85_CORNERS": "P_OVER85_CORNERS",
-        "P_UNDER215_SHOTS": "P_OVER215_SHOTS",
         "P_UNDER75_SHOTS_ON_TARGET": "P_OVER75_SHOTS_ON_TARGET",
         "P_UNDER35_YELLOW_CARDS": "P_OVER35_YELLOW_CARDS",
-        "P_UNDER215_FOULS": "P_OVER215_FOULS",
         "P_UNDER25_OFFSIDES": "P_OVER25_OFFSIDES",
         "P_NO_RED_CARD": "P_ANY_RED_CARD",
     }.items():
         if source in view.columns:
             derived_probabilities[target] = 1 - pd.to_numeric(view[source], errors="coerce")
+    for prefix, home_column, away_column in (
+        ("SHOTS", "EXP_HOME_SHOTS", "EXP_AWAY_SHOTS"),
+        ("FOULS", "EXP_HOME_FOULS", "EXP_AWAY_FOULS"),
+    ):
+        if {home_column, away_column}.issubset(view.columns):
+            count_rate = (
+                pd.to_numeric(view[home_column], errors="coerce")
+                + pd.to_numeric(view[away_column], errors="coerce")
+            )
+            for suffix, minimum_count in COUNT_LINE_SPECS:
+                over_column = f"P_OVER{suffix}_{prefix}"
+                under_column = f"P_UNDER{suffix}_{prefix}"
+                over_probability = pd.Series(
+                    poisson.sf(minimum_count - 1, count_rate), index=view.index
+                )
+                derived_probabilities[over_column] = over_probability
+                derived_probabilities[under_column] = 1 - over_probability
     for target, fallback in derived_probabilities.items():
         fallback = pd.to_numeric(fallback, errors="coerce")
         if target in view.columns:
@@ -289,15 +304,15 @@ def show_football_predictions(base):
         ("over15", "under15"), ("over25", "under25"), ("over35", "under35"),
         ("btts_yes", "btts_no"), ("ht_goal", "ht_no_goal"),
         ("ht_2plus", "ht_under15"), ("corners_over85", "corners_under85"),
-        ("shots_over215", "shots_under215"), ("sot_over75", "sot_under75"),
+        ("sot_over75", "sot_under75"),
         ("yellow_over35", "yellow_under35"), ("red_yes", "red_no"),
-        ("fouls_over215", "fouls_under215"), ("offsides_over25", "offsides_under25"),
+        ("offsides_over25", "offsides_under25"),
     ):
         if positive in adjusted_probabilities and negative in adjusted_probabilities:
             adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
             calibration_applied[negative] = calibration_applied.get(positive, False)
     for prefix in ("shots", "fouls"):
-        for suffix in ("255", "265", "275", "285", "295", "305"):
+        for suffix, _minimum_count in COUNT_LINE_SPECS:
             positive, negative = f"{prefix}_over{suffix}", f"{prefix}_under{suffix}"
             if positive in adjusted_probabilities and negative in adjusted_probabilities:
                 adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
@@ -309,7 +324,8 @@ def show_football_predictions(base):
     ) / 100
     st.caption(
         "Open a feature heading to see qualifying upcoming selections ranked by confidence. "
-        "For shots and fouls, choose the exact 25.5-or-higher line offered by your betting site. "
+        "Shots and fouls show exact over/under probabilities for lines from 15.5 to 35.5. "
+        "Match the displayed line to the one available for that fixture on your betting site. "
         "One match can appear under several features. Confidence is an estimate, not a guarantee."
     )
     overall_candidates = []
@@ -515,16 +531,15 @@ def show_football_predictions(base):
     auxiliary_columns += [
         "P_FIRST_HALF_GOAL", "P_FIRST_HALF_2PLUS", "P_ANY_RED_CARD",
         "P_HT_HOME", "P_HT_DRAW", "P_HT_AWAY", "P_OVER85_CORNERS",
-        "P_OVER255_SHOTS", "P_OVER275_SHOTS", "P_OVER75_SHOTS_ON_TARGET",
-        "P_OVER35_YELLOW_CARDS", "P_OVER255_FOULS", "P_OVER275_FOULS",
+        "P_OVER75_SHOTS_ON_TARGET", "P_OVER35_YELLOW_CARDS",
         "P_OVER25_OFFSIDES",
     ]
     if any(column in view.columns for column in auxiliary_columns):
         with st.expander("Additional match-stat predictions (model estimates)"):
             st.caption(
                 "These estimates come from historical match statistics; bookmaker odds do not drive them. "
-                "Shots and fouls include exact 25.5-to-30.5 line probabilities; use the line your site offers. "
-                "The old 21.5 shot/foul forecasts remain in historical results only. Count-based chances "
+                "The feature headings show exact shots and fouls line probabilities from 15.5 to 35.5; "
+                "use the same line as your betting site. Count-based chances "
                 "use a Poisson approximation and are estimates. "
                 "The current history has half-time totals but not goal timestamps, so goals in the first "
                 "5, 10, 15, or 20 minutes cannot yet be estimated reliably."
@@ -554,12 +569,8 @@ def show_football_predictions(base):
                 ("P_FIRST_HALF_2PLUS", "Chance of 2+ first-half goals"),
                 ("P_ANY_RED_CARD", "Chance of any red card"),
                 ("P_OVER85_CORNERS", "Chance of over 8.5 corners"),
-                ("P_OVER255_SHOTS", "Chance of over 25.5 shots"),
-                ("P_OVER275_SHOTS", "Chance of over 27.5 shots"),
                 ("P_OVER75_SHOTS_ON_TARGET", "Chance of over 7.5 shots on target"),
                 ("P_OVER35_YELLOW_CARDS", "Chance of over 3.5 yellow cards"),
-                ("P_OVER255_FOULS", "Chance of over 25.5 fouls"),
-                ("P_OVER275_FOULS", "Chance of over 27.5 fouls"),
                 ("P_OVER25_OFFSIDES", "Chance of over 2.5 offsides"),
             ):
                 if column in auxiliary.columns:
