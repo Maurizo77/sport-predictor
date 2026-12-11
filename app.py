@@ -11,6 +11,8 @@ from football_predictions_view import (
     show_pool_draw_results,
 )
 from picks_view import show_basketball_picks
+from pick_review import NBA
+from pick_review_view import show_pick_review
 from results_view import show_results
 from subscriber_access import require_active_subscriber
 
@@ -56,7 +58,12 @@ def run_script(script):
 
 
 def basketball_view():
-    tab_picks, tab_results, tab_update = st.tabs(["Today's picks", "Results", "Update"])
+    tab_picks, tab_results, tab_update, tab_review = st.tabs(
+        ["Today's picks", "Results", "Update", "Review picks"]
+    )
+
+    with tab_review:
+        show_pick_review(BASE, NBA)
 
     with tab_picks:
         if st.button("Make predictions for today's games"):
@@ -106,7 +113,12 @@ def basketball_view():
 
 
 def football_view():
-    tab_picks, tab_results, tab_update = st.tabs(["Football picks", "Results / performance", "Update"])
+    tab_picks, tab_results, tab_update, tab_review = st.tabs(
+        ["Football picks", "Results / performance", "Update", "Review picks"]
+    )
+
+    with tab_review:
+        show_pick_review(BASE, "Football")
 
     with tab_picks:
         tab_pool, tab_global = st.tabs(["Pool draws", "Global picks"])
@@ -164,8 +176,8 @@ def football_view():
             st.code(output, language="text")
 
 
-sport = st.radio("Sport", ["Basketball (NBA)", "Football"], horizontal=True)
-if sport == "Basketball (NBA)":
+sport = st.radio("Sport", [NBA, "Football"], horizontal=True)
+if sport == NBA:
     basketball_view()
 else:
     football_view()
