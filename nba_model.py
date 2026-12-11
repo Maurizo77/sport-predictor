@@ -10,8 +10,8 @@ CACHE_VERSION = 1
 MODEL_VERSION = "nba-logistic-form-elo-v1"
 
 
-def train_models():
-    data = pd.read_csv(DATA_FILE)
+def train_models(history_path=DATA_FILE):
+    data = pd.read_csv(history_path)
     data["GAME_DATE"] = pd.to_datetime(data["GAME_DATE"])
     data = data.sort_values(["TEAM_ID", "GAME_DATE"])
 

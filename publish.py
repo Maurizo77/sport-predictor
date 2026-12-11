@@ -46,6 +46,7 @@ FILES = [
     "research/backtests/compare_football_models.py",
     "research/backtests/analyze_pool_h2h.py",
     "requirements.txt",
+    "packages.txt",
     "predictions_log.csv",
     "results_log.csv",
     "injuries_log.csv",

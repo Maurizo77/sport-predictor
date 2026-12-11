@@ -25,8 +25,8 @@ FORM_TARGETS = {
 data_path = os.path.join(BASE, "football_games.csv")
 
 
-def train_pipeline():
-    matches = pd.read_csv(data_path)
+def train_pipeline(history_path=data_path):
+    matches = pd.read_csv(history_path)
     matches["Date"] = pd.to_datetime(matches["Date"], dayfirst=True, format="mixed")
     matches = matches.dropna(subset=["FTHG", "FTAG"])
     matches = matches.sort_values("Date").reset_index(drop=True)

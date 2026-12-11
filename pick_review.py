@@ -52,14 +52,20 @@ def fixture_lines(text, default_date):
     return entries, errors
 
 
-def load_review_model(sport):
+def review_history_path(base, sport):
+    default_path = nba_model.DATA_FILE if sport == NBA else football_model.data_path
+    return Path(base) / Path(default_path).name
+
+
+def load_review_model(sport, base=None):
     if sport == NBA:
-        module, source, train = nba_model, nba_model.DATA_FILE, nba_model.train_models
+        module, train = nba_model, nba_model.train_models
     else:
-        module, source, train = football_model, football_model.data_path, football_model.train_pipeline
+        module, train = football_model, football_model.train_pipeline
+    source = review_history_path(base if base is not None else Path(__file__).parent, sport)
     trained = load_model_cache(module.CACHE_NAME, source, module.CACHE_VERSION)
     if trained is None:
-        trained = train()
+        trained = train(source)
         save_model_cache(module.CACHE_NAME, source, module.CACHE_VERSION, trained)
     return trained
 

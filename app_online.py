@@ -9,6 +9,8 @@ from football_predictions_view import (
     show_pool_draws,
     show_pool_draw_results,
 )
+from pick_review import NBA
+from pick_review_view import show_pick_review
 from results_view import show_results
 from team_names import full
 from subscriber_access import require_active_subscriber
@@ -17,6 +19,7 @@ DEVELOPER = "ENGR Maurizo"
 APP_NAME = "Sports Predictor"
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+REVIEW_HISTORY_DIR = os.environ.get("PICK_REVIEW_HISTORY_DIR") or BASE
 
 st.set_page_config(page_title=APP_NAME + " by " + DEVELOPER, page_icon="🏆")
 require_active_subscriber()
@@ -25,7 +28,7 @@ st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
 
 
 def basketball_view():
-    tab_picks, tab_results = st.tabs(["Today's picks", "Results"])
+    tab_picks, tab_results, tab_review = st.tabs(["Today's picks", "Results", "Review picks"])
 
     with tab_picks:
         log_path = os.path.join(BASE, "predictions_log.csv")
@@ -49,9 +52,14 @@ def basketball_view():
     with tab_results:
         show_results(BASE)
 
+    with tab_review:
+        show_pick_review(REVIEW_HISTORY_DIR, NBA, session_only=True)
+
 
 def football_view():
-    tab_pool, tab_picks, tab_results = st.tabs(["Pool draws", "Global picks", "Results"])
+    tab_pool, tab_picks, tab_results, tab_review = st.tabs(
+        ["Pool draws", "Global picks", "Results", "Review picks"]
+    )
     with tab_pool:
         show_pool_draws(BASE)
     with tab_picks:
@@ -59,6 +67,8 @@ def football_view():
     with tab_results:
         show_football_feedback(BASE)
         show_pool_draw_results(BASE)
+    with tab_review:
+        show_pick_review(REVIEW_HISTORY_DIR, "Football", session_only=True)
 
 
 sport = st.radio("Sport", ["Basketball (NBA)", "Football"], horizontal=True)
