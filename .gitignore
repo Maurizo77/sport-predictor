@@ -4,6 +4,7 @@ venv/
 __pycache__/
 *.py[cod]
 .cache/
+pick_reviews.sqlite3*
 
 # Local credentials and Streamlit secrets
 .env
