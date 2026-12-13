@@ -2,13 +2,14 @@ import os
 import sys
 import tempfile
 import time
+from urllib.request import urlopen
 
 import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 from football_model import (
     CACHE_NAME, CACHE_VERSION, MODEL_VERSION, data_path,
-    fixture_features, goal_score_grid, outcome_probabilities, train_pipeline,
+    fixture_features, goal_score_grid, outcome_probabilities, predict_goals, train_pipeline,
 )
 from sklearn.isotonic import IsotonicRegression
 
@@ -45,8 +46,6 @@ print("Training pipeline time:", round(time.perf_counter() - pipeline_started, 2
 
 features = trained["features"]
 latest_form = trained["latest_form"]
-home_model = trained["home_model"]
-away_model = trained["away_model"]
 auxiliary_models = trained.get("auxiliary_models", {})
 
 print("History up to:", trained["history_end"])
@@ -60,13 +59,14 @@ if os.path.exists(manual_path):
         )
     except Exception as error:
         print("Could not read the manual fixtures:", type(error).__name__, str(error))
-        raise SystemExit
+        raise SystemExit(1)
 else:
     print("Fixtures from:", FIXTURES_URL)
     try:
-        fixtures = pd.read_csv(
-            FIXTURES_URL, encoding="utf-8-sig", encoding_errors="replace", on_bad_lines="skip"
-        )
+        with urlopen(FIXTURES_URL, timeout=15) as response:
+            fixtures = pd.read_csv(
+                response, encoding="utf-8-sig", encoding_errors="replace", on_bad_lines="skip"
+            )
         try:
             os.makedirs(os.path.dirname(FIXTURE_CACHE), exist_ok=True)
             fixtures.to_csv(FIXTURE_CACHE, index=False)
@@ -93,14 +93,14 @@ else:
                 print("The saved fixture cache is older than 3 days, so it was not used.")
             print("Offline option: place a current my_fixtures.csv in the project folder.")
             print("It must contain Div, Date, HomeTeam and AwayTeam columns; Time is optional.")
-            raise SystemExit
+            raise SystemExit(1)
 
 needed = ["Div", "Date", "HomeTeam", "AwayTeam"]
 missing = [c for c in needed if c not in fixtures.columns]
 if missing:
     print("The fixtures file has no column(s):", missing)
     print("Columns found:", list(fixtures.columns)[:12])
-    raise SystemExit
+    raise SystemExit(1)
 
 fixtures = fixtures.dropna(subset=["HomeTeam", "AwayTeam"])
 if "Time" not in fixtures.columns:
@@ -153,7 +153,7 @@ for fx in fixtures.itertuples():
     row.update(fixture_features(trained, home_team, away_team))
     rows.append(row)
 
-X = pd.DataFrame(rows).dropna(subset=features).reset_index(drop=True)
+X = pd.DataFrame(rows)
 if X.empty:
     print("No matches could be predicted.")
     raise SystemExit
@@ -164,12 +164,15 @@ for column in (
 ):
     X[column] = np.nan if column.startswith("P_") else (0 if column.endswith("BOOKS") else "")
 
-lam_home = home_model.predict(X[features])
-lam_away = away_model.predict(X[features])
-auxiliary_predictions = {
-    target: model.predict(X[features])
-    for target, model in auxiliary_models.items()
-}
+lam_home, lam_away, rho = predict_goals(trained, X)
+has_auxiliary_features = X[features].notna().all(axis=1)
+auxiliary_predictions = {}
+if has_auxiliary_features.any():
+    auxiliary_frame = X.loc[has_auxiliary_features, features]
+    for target, model in auxiliary_models.items():
+        estimates = np.full(len(X), np.nan)
+        estimates[has_auxiliary_features] = model.predict(auxiliary_frame)
+        auxiliary_predictions[target] = estimates
 
 
 def auxiliary_prediction(target, default=np.nan):
@@ -252,7 +255,8 @@ for suffix, _minimum_count in COUNT_LINE_SPECS:
         f"P_UNDER{suffix}_FOULS": np.round(1 - fouls_probability, 3),
     })
 
-grid = goal_score_grid(lam_home, lam_away)
+grid = goal_score_grid(lam_home, lam_away, rho)
+grid /= grid.sum(axis=(1, 2), keepdims=True)
 goals = np.arange(grid.shape[1])
 i = goals[:, None]
 j = goals[None, :]
@@ -264,7 +268,7 @@ p_home_model, p_draw_model, p_away_model = p_home.copy(), p_draw.copy(), p_away.
 # Keep no-margin bookmaker probabilities as an independent market reference.
 odds_available = np.zeros(len(X), dtype=bool)
 market_probs = np.full((len(X), 3), np.nan, dtype=float)
-outcome_source = np.full(len(X), "Poisson model", dtype=object)
+outcome_source = np.full(len(X), "Dixon–Coles goal model", dtype=object)
 p_o15 = (grid * (i + j > 1.5)).sum(axis=(1, 2))
 p_o25 = (grid * (i + j > 2.5)).sum(axis=(1, 2))
 p_o35 = (grid * (i + j > 3.5)).sum(axis=(1, 2))
@@ -281,7 +285,13 @@ historical_feedback = build_feedback(BASE)
 today_cutoff = pd.Timestamp.now(tz=FOOTBALL_FEED_TIMEZONE).normalize().tz_localize(None)
 if not historical_feedback.empty:
     historical_feedback["DATE"] = pd.to_datetime(historical_feedback["DATE"], errors="coerce")
-    historical_feedback = historical_feedback[historical_feedback["DATE"] < today_cutoff]
+    if "MODEL_VERSION" in historical_feedback:
+        historical_feedback = historical_feedback[
+            historical_feedback["DATE"].lt(today_cutoff)
+            & historical_feedback["MODEL_VERSION"].eq(MODEL_VERSION)
+        ]
+    else:
+        historical_feedback = historical_feedback.iloc[:0]
 
 learned_probabilities = {
     "home_win": p_home.copy(), "draw": p_draw.copy(), "away_win": p_away.copy(),
@@ -324,7 +334,7 @@ for key in ("home_win", "draw", "away_win"):
     )
 self_calibrated = bool(self_calibrated_features)
 if historical_feedback.empty:
-    print("Self-calibration: no earlier completed saved forecasts; raw probabilities will be used.")
+    print("Self-calibration: no earlier completed forecasts for this model version.")
 elif not self_calibrated:
     largest_sample = max(self_calibration_counts.values(), default=0)
     print(
@@ -365,7 +375,7 @@ for k in range(len(X)):
     # Keep the legacy one-pick field for overall accuracy history. The app's
     # visible feature sections rank each market independently from the columns below.
     best_name = max(options, key=options.get)
-    source = "Poisson model + self-calibration" if self_calibrated else "Poisson model"
+    source = "Dixon–Coles goal model + self-calibration" if self_calibrated else outcome_source[k]
     picks.append((options[best_name], game, best_name, k, source))
 
 picks.sort(reverse=True)
