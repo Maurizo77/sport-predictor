@@ -211,3 +211,10 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-10,0022601224,nba-logistic-form-elo-v1,Utah Jazz @ Los Angeles Lakers,Los Angeles Lakers,Utah Jazz,False,0.797,221.7,239
 2026-12-10,0022601225,nba-logistic-form-elo-v1,Minnesota Timberwolves @ Sacramento Kings,Minnesota Timberwolves,Sacramento Kings,False,0.84,220.9,215
 2026-12-10,0022601226,nba-logistic-form-elo-v1,Houston Rockets @ LA Clippers,Houston Rockets,Houston Rockets,True,0.737,224.5,240
+2026-12-12,0022600342,nba-logistic-form-elo-v1,Charlotte Hornets @ Washington Wizards,Charlotte Hornets,Charlotte Hornets,True,0.599,218.9,186
+2026-12-12,0022600343,nba-logistic-form-elo-v1,Orlando Magic @ Philadelphia 76ers,Philadelphia 76ers,Orlando Magic,False,0.562,215.0,218
+2026-12-12,0022600344,nba-logistic-form-elo-v1,Golden State Warriors @ Cleveland Cavaliers,Cleveland Cavaliers,Golden State Warriors,False,0.571,226.8,222
+2026-12-12,0022600345,nba-logistic-form-elo-v1,New York Knicks @ Miami Heat,Miami Heat,Miami Heat,True,0.585,225.5,202
+2026-12-12,0022600346,nba-logistic-form-elo-v1,Minnesota Timberwolves @ Phoenix Suns,Minnesota Timberwolves,Minnesota Timberwolves,True,0.621,220.8,250
+2026-12-12,0022600347,nba-logistic-form-elo-v1,Denver Nuggets @ Utah Jazz,Denver Nuggets,Denver Nuggets,True,0.653,227.7,260
+2026-12-12,0022600348,nba-logistic-form-elo-v1,Atlanta Hawks @ Portland Trail Blazers,Atlanta Hawks,Atlanta Hawks,True,0.504,217.4,235
