@@ -1,10 +1,12 @@
 """Refresh recent football results without discarding older saved matches."""
 
+import filecmp
 import os
 import shutil
 import sys
 import time
 from datetime import datetime
+from urllib.request import urlopen
 
 import pandas as pd
 
@@ -35,7 +37,8 @@ def fetch(league, season):
     url = "https://www.football-data.co.uk/mmz4281/" + season + "/" + league + ".csv"
     for attempt in range(1, 4):
         try:
-            source = pd.read_csv(url, encoding="latin-1", on_bad_lines="skip")
+            with urlopen(url, timeout=15) as response:
+                source = pd.read_csv(response, encoding="latin-1", on_bad_lines="skip")
             missing = REQUIRED_SOURCE_COLUMNS - set(source.columns)
             if missing:
                 raise ValueError("missing columns: " + ", ".join(sorted(missing)))
@@ -106,12 +109,24 @@ def main():
         for season in seasons:
             data = fetch(league, season)
             if data is None:
-                failed.append(league + " " + season)
+                failed.append((league, season))
                 print("FAILED", league, season)
             else:
                 frames.append(data)
                 print("OK", league, season, len(data))
             time.sleep(1)
+
+    # Give intermittent failures time to clear while the other feeds load.
+    if frames:
+        remaining = []
+        for league, season in failed:
+            data = fetch(league, season)
+            if data is None:
+                remaining.append((league, season))
+            else:
+                frames.append(data)
+                print("Recovered", league, season, len(data))
+        failed = remaining
 
     if not frames:
         print("Nothing could be downloaded. Existing history was left unchanged.")
@@ -155,31 +170,41 @@ def main():
             raise SystemExit(1)
         old_keys = set(old["_MATCH_KEY"])
         merged = pd.concat([old, new], ignore_index=True)
-        merged = merged.drop_duplicates("_MATCH_KEY", keep="last")
-        if not old_keys.issubset(set(merged["_MATCH_KEY"])):
+        key_order = merged["_MATCH_KEY"].drop_duplicates()
+        merged = merged.drop_duplicates("_MATCH_KEY", keep="last").set_index("_MATCH_KEY")
+        if not old_keys.issubset(merged.index):
             print("The merged download omits existing fixtures. Existing history was left unchanged.")
             raise SystemExit(1)
         if old_duplicates:
             print("Removed", old_duplicates, "exact duplicate rows from prior history.")
-        merged = merged.drop(columns="_MATCH_KEY")
-        shutil.copyfile(OUT, BACKUP)
+        merged = merged.loc[key_order]
     else:
         merged = new.drop(columns="_MATCH_KEY")
 
     temporary = OUT + ".tmp"
     try:
         merged.to_csv(temporary, index=False)
-        os.replace(temporary, OUT)
+        if os.path.exists(OUT) and filecmp.cmp(temporary, OUT, shallow=False):
+            print("Football history has not changed; the cached model can be reused.")
+        else:
+            if os.path.exists(OUT):
+                shutil.copyfile(OUT, BACKUP)
+            os.replace(temporary, OUT)
+            print("\nSaved", len(merged), "matches to", OUT)
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
 
-    print("\nSaved", len(merged), "matches to", OUT)
-    print("Failed downloads:", failed if failed else "none")
+    print("Latest football result:", pd.to_datetime(
+        merged["Date"], dayfirst=True, format="mixed", errors="coerce"
+    ).max().date())
+    print("Failed downloads:", [" ".join(feed) for feed in failed] if failed else "none")
     from football_feedback import update_feedback_file
 
     count = update_feedback_file(os.path.dirname(os.path.abspath(__file__)))
     print("Completed saved forecasts matched to results:", count)
+    if failed:
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
