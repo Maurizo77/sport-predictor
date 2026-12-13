@@ -106,11 +106,10 @@ def review_fixture(sport, entry, trained):
     else:
         features = football_model.fixture_features(trained, home, away)
         frame = pd.DataFrame([features], columns=trained["features"])
-        if frame.isna().any(axis=None):
+        if frame[trained["core_goal_model"]["features"]].isna().any(axis=None):
             raise ValueError("The model needs more recent team statistics for this fixture.")
-        home_goals = trained["home_model"].predict(frame)
-        away_goals = trained["away_model"].predict(frame)
-        grid = football_model.goal_score_grid(home_goals, away_goals)
+        home_goals, away_goals, rho = football_model.predict_goals(trained, frame)
+        grid = football_model.goal_score_grid(home_goals, away_goals, rho)
         probabilities = {key: float(value[0]) for key, value in zip(
             ("H", "D", "A"), football_model.outcome_probabilities(grid)
         )}
