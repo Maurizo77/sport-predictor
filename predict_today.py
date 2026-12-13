@@ -3,11 +3,13 @@ import tempfile
 import time
 
 import pandas as pd
+from requests import RequestException
 from nba_api.live.nba.endpoints import scoreboard
 from nba_model import CACHE_NAME, CACHE_VERSION, DATA_FILE, MODEL_VERSION, fixture_features, train_models
 
 from model_cache import load_model_cache, save_model_cache
 from event_time import TIME_UNAVAILABLE, nba_event_time_wat
+from injuries import save_availability_snapshot
 from team_names import full
 
 
@@ -46,6 +48,7 @@ for game in board["games"]:
         "GAME_ID": game["gameId"],
         "HOME": home,
         "AWAY": away,
+        "GAME_TIME_UTC": game.get("gameTimeUTC"),
         "EVENT_TIME_WAT": nba_event_time_wat(game.get("gameTimeUTC")),
     }
     row.update(fixture_features(trained, home, away, today))
@@ -103,3 +106,8 @@ if os.path.exists(LOG_FILE):
 else:
     log.to_csv(LOG_FILE, index=False)
 print("Saved", len(log), "new predictions to", LOG_FILE)
+
+try:
+    save_availability_snapshot(predictions)
+except (RequestException, OSError, ValueError) as error:
+    print("NBA injury snapshot could not be saved:", error)
