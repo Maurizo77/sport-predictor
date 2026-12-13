@@ -12,12 +12,11 @@ CACHE_DIR = os.path.join(BASE, ".cache")
 
 
 def _source_signature(source_path):
-    stat = os.stat(source_path)
     digest = hashlib.sha256()
     with open(source_path, "rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
-    return stat.st_size, stat.st_mtime_ns, digest.hexdigest()
+    return digest.hexdigest()
 
 
 def load_model_cache(name, source_path, version):
@@ -28,8 +27,12 @@ def load_model_cache(name, source_path, version):
 
     try:
         artifact = joblib.load(cache_path)
+        signature = artifact.get("source_signature")
+        if isinstance(signature, tuple):
+            # Older caches also stored the file size and modification time.
+            signature = signature[-1]
         if (artifact.get("version") == version
-                and artifact.get("source_signature") == _source_signature(source_path)):
+                and signature == _source_signature(source_path)):
             return artifact.get("payload")
     except Exception:
         # A partial or incompatible cache should be rebuilt from the source data.
