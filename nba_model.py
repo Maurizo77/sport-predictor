@@ -1,13 +1,14 @@
 import os
 
 import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier, VotingClassifier
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE, "nba_games.csv")
 CACHE_NAME = "nba_models.joblib"
-CACHE_VERSION = 1
-MODEL_VERSION = "nba-logistic-form-elo-v1"
+CACHE_VERSION = 2
+MODEL_VERSION = "nba-logistic-boosted-form-elo-v2"
 
 
 def train_models(history_path=DATA_FILE):
@@ -70,7 +71,19 @@ def train_models(history_path=DATA_FILE):
     win_features = [n + s for n in win_names for s in ["_HOME", "_AWAY"]] + ["ELO_DIFF"]
     total_features = [n + s for n in total_names for s in ["_HOME", "_AWAY"]]
 
-    win_model = LogisticRegression(max_iter=1000).fit(games[win_features], games["WIN"])
+    win_model = VotingClassifier(
+        estimators=[
+            ("logistic", LogisticRegression(max_iter=1000)),
+            ("boosted", HistGradientBoostingClassifier(
+                max_iter=100,
+                max_leaf_nodes=8,
+                min_samples_leaf=45,
+                l2_regularization=8,
+                random_state=42,
+            )),
+        ],
+        voting="soft",
+    ).fit(games[win_features], games["WIN"])
     total_model = LinearRegression().fit(games[total_features], games["TOTAL"])
     latest = data.groupby("TEAM_ID").tail(1).set_index("TEAM_ABBREVIATION")
 
