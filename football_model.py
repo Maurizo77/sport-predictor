@@ -2,13 +2,16 @@ import os
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize_scalar
 from scipy.stats import poisson
 from sklearn.linear_model import PoissonRegressor
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE_NAME = "football_training.joblib"
-CACHE_VERSION = 4
-MODEL_VERSION = "football-poisson-form-elo-v1-flex-count-lines"
+CACHE_VERSION = 5
+MODEL_VERSION = "football-poisson-goals-shots-dixon-coles-v2"
+CORE_GOAL_STATS = ("GF", "GA")
+SHOT_STATS = ("SF", "SA", "SH", "SHA")
 
 FORM_TARGETS = {
     "GF": ("FTHG", "FTAG"), "GA": ("FTAG", "FTHG"),
@@ -25,7 +28,7 @@ FORM_TARGETS = {
 data_path = os.path.join(BASE, "football_games.csv")
 
 
-def train_pipeline(history_path=data_path):
+def _prepare_matches(history_path):
     matches = pd.read_csv(history_path)
     matches["Date"] = pd.to_datetime(matches["Date"], dayfirst=True, format="mixed")
     matches = matches.dropna(subset=["FTHG", "FTAG"])
@@ -94,11 +97,24 @@ def train_pipeline(history_path=data_path):
     matches = matches.merge(away_form, on=["MATCH_ID", "AwayTeam"])
 
     features = ["H_" + col for col in stats] + ["A_" + col for col in stats] + ["ELO_DIFF"]
-    train = matches.dropna(subset=features + ["FTHG", "FTAG"])
-    home_model = PoissonRegressor(alpha=0.0001, max_iter=1000)
-    home_model.fit(train[features], train["FTHG"])
-    away_model = PoissonRegressor(alpha=0.0001, max_iter=1000)
-    away_model.fit(train[features], train["FTAG"])
+    return matches, features, teams, stats, ratings
+
+
+def train_pipeline(history_path=data_path):
+    matches, features, teams, stats, ratings = _prepare_matches(history_path)
+    core_features = [
+        feature for feature in features
+        if feature == "ELO_DIFF" or feature[2:] in CORE_GOAL_STATS
+    ]
+    shot_features = [
+        feature for feature in features
+        if feature == "ELO_DIFF" or feature[2:] in CORE_GOAL_STATS + SHOT_STATS
+    ]
+    core_goal_model = _fit_goals(matches.dropna(subset=core_features), core_features)
+    shot_train = matches.dropna(subset=shot_features)
+    shot_goal_model = None
+    if shot_features != core_features and not shot_train.empty:
+        shot_goal_model = _fit_goals(shot_train, shot_features)
 
     # Auxiliary match-stat estimates use only pre-match form/Elo features and
     # completed historical targets; bookmaker prices do not enter these models.
@@ -125,8 +141,14 @@ def train_pipeline(history_path=data_path):
         auxiliary_models[target] = auxiliary_model
 
     recent = teams.groupby("TEAM").tail(10)
-    latest_form = recent.groupby("TEAM")[stats].mean()
-    latest_form = latest_form[recent.groupby("TEAM").size() >= 5]
+    recent_by_team = recent.groupby("TEAM")[stats]
+    latest_form = recent_by_team.mean()
+    # Use the same minimum amount of recent goal and shot data as in training.
+    goal_stats = [stat for stat in stats if stat in CORE_GOAL_STATS + SHOT_STATS]
+    latest_form[goal_stats] = latest_form[goal_stats].where(
+        recent_by_team.count()[goal_stats].ge(5)
+    )
+    latest_form = latest_form.dropna(subset=list(CORE_GOAL_STATS))
     return {
         "history_end": matches["Date"].max().date().isoformat(),
         "league_codes": matches["LEAGUE"].unique().tolist(),
@@ -134,10 +156,53 @@ def train_pipeline(history_path=data_path):
         "features": features,
         "ratings": ratings,
         "latest_form": latest_form,
-        "home_model": home_model,
-        "away_model": away_model,
+        "core_goal_model": core_goal_model,
+        "shot_goal_model": shot_goal_model,
         "auxiliary_models": auxiliary_models,
     }
+
+
+def _fit_goals(train, features):
+    frame = train[features]
+    home = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTHG"])
+    away = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTAG"])
+    low_scores = train["FTHG"].le(1) & train["FTAG"].le(1)
+    if not low_scores.any():
+        return {"features": features, "home": home, "away": away, "rho": 0.0}
+    h, a = home.predict(frame.loc[low_scores]), away.predict(frame.loc[low_scores])
+    home_scored = train.loc[low_scores, "FTHG"].eq(1).to_numpy()
+    away_scored = train.loc[low_scores, "FTAG"].eq(1).to_numpy()
+    coefficients = np.select(
+        [~home_scored & ~away_scored, ~home_scored, ~away_scored],
+        [-h * a, h, a],
+        default=-1,
+    )
+
+    def loss(rho):
+        return -np.log1p(_bounded_rho(h, a, rho) * coefficients).sum()
+
+    rho = minimize_scalar(loss, bounds=(-0.25, 0.25), method="bounded").x
+    return {"features": features, "home": home, "away": away, "rho": rho}
+
+
+def predict_goals(trained, frame):
+    """Predict from shot form where available and from goals and Elo elsewhere."""
+    core = trained["core_goal_model"]
+    shots = trained["shot_goal_model"]
+    has_shots = (
+        frame[shots["features"]].notna().all(axis=1).to_numpy()
+        if shots is not None else np.zeros(len(frame), dtype=bool)
+    )
+    home = np.empty(len(frame))
+    away = np.empty(len(frame))
+    rho = np.empty(len(frame))
+    for model, mask in ((core, ~has_shots), (shots, has_shots)):
+        if mask.any():
+            inputs = frame.loc[mask, model["features"]]
+            home[mask] = model["home"].predict(inputs)
+            away[mask] = model["away"].predict(inputs)
+            rho[mask] = model["rho"]
+    return home, away, rho
 
 
 def fixture_features(trained, home, away):
@@ -149,12 +214,26 @@ def fixture_features(trained, home, away):
     return row
 
 
-def goal_score_grid(lam_home, lam_away):
+def _bounded_rho(lam_home, lam_away, rho):
+    # Keep each adjusted cell strictly positive, even for extreme goal rates.
+    return np.clip(
+        rho, -0.99 / np.maximum(lam_home, lam_away),
+        np.minimum(0.99 / (lam_home * lam_away), 0.99),
+    )
+
+
+def goal_score_grid(lam_home, lam_away, rho=0.0):
     goals = np.arange(0, 11)
-    return (
+    grid = (
         poisson.pmf(goals, lam_home[:, None])[:, :, None]
         * poisson.pmf(goals, lam_away[:, None])[:, None, :]
     )
+    rho = _bounded_rho(lam_home, lam_away, rho)
+    grid[:, 0, 0] *= 1 - lam_home * lam_away * rho
+    grid[:, 0, 1] *= 1 + lam_home * rho
+    grid[:, 1, 0] *= 1 + lam_away * rho
+    grid[:, 1, 1] *= 1 - rho
+    return grid
 
 
 def outcome_probabilities(grid):
