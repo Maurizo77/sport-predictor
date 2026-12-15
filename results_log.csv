@@ -223,3 +223,14 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-13,0022600352,nba-logistic-boosted-form-elo-v2,Houston Rockets @ Chicago Bulls,Houston Rockets,Chicago Bulls,False,0.776,226.9,222
 2026-12-13,0022600353,nba-logistic-boosted-form-elo-v2,LA Clippers @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.86,222.4,217
 2026-12-13,0022600354,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Sacramento Kings,New Orleans Pelicans,New Orleans Pelicans,True,0.538,225.0,232
+2026-12-14,0022600355,nba-logistic-boosted-form-elo-v2,Toronto Raptors @ Charlotte Hornets,Toronto Raptors,Charlotte Hornets,False,0.519,218.7,209
+2026-12-14,0022600356,nba-logistic-boosted-form-elo-v2,Brooklyn Nets @ Detroit Pistons,Detroit Pistons,Brooklyn Nets,False,0.845,214.4,214
+2026-12-14,0022600357,nba-logistic-boosted-form-elo-v2,Philadelphia 76ers @ Orlando Magic,Orlando Magic,Orlando Magic,True,0.564,213.9,234
+2026-12-14,0022600358,nba-logistic-boosted-form-elo-v2,Washington Wizards @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.849,211.2,237
+2026-12-14,0022600359,nba-logistic-boosted-form-elo-v2,Miami Heat @ Chicago Bulls,Miami Heat,Miami Heat,True,0.669,226.5,245
+2026-12-14,0022600360,nba-logistic-boosted-form-elo-v2,Milwaukee Bucks @ Dallas Mavericks,Dallas Mavericks,Dallas Mavericks,True,0.738,226.6,223
+2026-12-14,0022600361,nba-logistic-boosted-form-elo-v2,Golden State Warriors @ Memphis Grizzlies,Memphis Grizzlies,Memphis Grizzlies,True,0.616,214.2,264
+2026-12-14,0022600362,nba-logistic-boosted-form-elo-v2,New York Knicks @ Houston Rockets,Houston Rockets,New York Knicks,False,0.658,221.9,220
+2026-12-14,0022600363,nba-logistic-boosted-form-elo-v2,Atlanta Hawks @ Phoenix Suns,Atlanta Hawks,Phoenix Suns,False,0.59,219.7,230
+2026-12-14,0022600364,nba-logistic-boosted-form-elo-v2,Minnesota Timberwolves @ Utah Jazz,Minnesota Timberwolves,Minnesota Timberwolves,True,0.78,226.4,234
+2026-12-14,0022600365,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Los Angeles Lakers,Los Angeles Lakers,Los Angeles Lakers,True,0.807,225.0,214
