@@ -66,8 +66,8 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-11-17,0022600253,,New York Knicks @ Toronto Raptors,New York Knicks,New York Knicks,True,0.549,222.2,213
 2026-11-17,0022600254,,Portland Trail Blazers @ Minnesota Timberwolves,Minnesota Timberwolves,Minnesota Timberwolves,True,0.636,224.4,211
 2026-11-17,0022600255,,Detroit Pistons @ San Antonio Spurs,San Antonio Spurs,Detroit Pistons,False,0.694,223.7,198
-2026-11-17,0022600257,,Utah Jazz @ LA Clippers,LA Clippers,Utah Jazz,False,0.786,225.3,239
 2026-11-17,0022600256,,Charlotte Hornets @ Los Angeles Lakers,Los Angeles Lakers,Los Angeles Lakers,True,0.777,219.6,232
+2026-11-17,0022600257,,Utah Jazz @ LA Clippers,LA Clippers,Utah Jazz,False,0.786,225.3,239
 2026-11-18,0022600258,,Memphis Grizzlies @ Cleveland Cavaliers,Cleveland Cavaliers,Memphis Grizzlies,False,0.7,235.1,245
 2026-11-18,0022600259,,Houston Rockets @ Indiana Pacers,Houston Rockets,Houston Rockets,True,0.728,224.0,223
 2026-11-18,0022600260,,Milwaukee Bucks @ Miami Heat,Miami Heat,Miami Heat,True,0.765,230.1,267
@@ -76,8 +76,8 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-11-18,0022600263,,Washington Wizards @ Toronto Raptors,Toronto Raptors,Washington Wizards,False,0.799,228.1,202
 2026-11-18,0022600264,,Detroit Pistons @ New Orleans Pelicans,Detroit Pistons,Detroit Pistons,True,0.774,230.5,231
 2026-11-18,0022600265,,Atlanta Hawks @ Oklahoma City Thunder,Oklahoma City Thunder,Atlanta Hawks,False,0.746,229.9,229
-2026-11-18,0022600267,,Golden State Warriors @ Dallas Mavericks,Golden State Warriors,Dallas Mavericks,False,0.551,225.2,210
 2026-11-18,0022600266,,Boston Celtics @ Denver Nuggets,Boston Celtics,Denver Nuggets,False,0.558,218.9,206
+2026-11-18,0022600267,,Golden State Warriors @ Dallas Mavericks,Golden State Warriors,Dallas Mavericks,False,0.551,225.2,210
 2026-11-18,0022600268,,Utah Jazz @ Los Angeles Lakers,Los Angeles Lakers,Utah Jazz,False,0.88,219.4,206
 2026-11-18,0022600269,,Phoenix Suns @ Sacramento Kings,Phoenix Suns,Phoenix Suns,True,0.712,228.0,235
 2026-11-19,0022600270,,Golden State Warriors @ Memphis Grizzlies,Memphis Grizzlies,Memphis Grizzlies,True,0.52,229.9,224
@@ -144,10 +144,10 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-11-28,0022600299,,Indiana Pacers @ Chicago Bulls,Chicago Bulls,Chicago Bulls,True,0.621,231.9,215
 2026-11-28,0022600300,,Oklahoma City Thunder @ Milwaukee Bucks,Oklahoma City Thunder,Milwaukee Bucks,False,0.838,226.6,230
 2026-11-28,0022600301,,Philadelphia 76ers @ Houston Rockets,Houston Rockets,Houston Rockets,True,0.73,230.8,224
-2026-11-29,0022600305,,Miami Heat @ Cleveland Cavaliers,Cleveland Cavaliers,Miami Heat,False,0.597,234.4,243
 2026-11-29,0022600302,,Los Angeles Lakers @ Memphis Grizzlies,Los Angeles Lakers,Los Angeles Lakers,True,0.559,227.9,198
 2026-11-29,0022600303,,Boston Celtics @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.647,212.1,231
 2026-11-29,0022600304,,Phoenix Suns @ Utah Jazz,Phoenix Suns,Utah Jazz,False,0.72,223.9,217
+2026-11-29,0022600305,,Miami Heat @ Cleveland Cavaliers,Cleveland Cavaliers,Miami Heat,False,0.597,234.4,243
 2026-11-29,0022600306,,Orlando Magic @ Detroit Pistons,Detroit Pistons,Orlando Magic,False,0.756,220.3,209
 2026-11-29,0022600307,,Atlanta Hawks @ New York Knicks,New York Knicks,Atlanta Hawks,False,0.619,219.3,240
 2026-11-29,0022600308,,Denver Nuggets @ Toronto Raptors,Denver Nuggets,Toronto Raptors,False,0.514,223.3,223
@@ -167,8 +167,8 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-01,0022600322,,New York Knicks @ Chicago Bulls,New York Knicks,Chicago Bulls,False,0.629,224.3,240
 2026-12-01,0022600323,,Toronto Raptors @ Houston Rockets,Houston Rockets,Houston Rockets,True,0.75,221.6,233
 2026-12-01,0022600324,,LA Clippers @ Phoenix Suns,Phoenix Suns,LA Clippers,False,0.678,222.7,198
-2026-12-01,0022600326,,Utah Jazz @ Golden State Warriors,Golden State Warriors,Utah Jazz,False,0.669,216.7,224
 2026-12-01,0022600325,,Minnesota Timberwolves @ Portland Trail Blazers,Portland Trail Blazers,Minnesota Timberwolves,False,0.592,219.9,217
+2026-12-01,0022600326,,Utah Jazz @ Golden State Warriors,Golden State Warriors,Utah Jazz,False,0.669,216.7,224
 2026-12-02,0022600327,,Memphis Grizzlies @ Detroit Pistons,Detroit Pistons,Detroit Pistons,True,0.749,220.1,186
 2026-12-02,0022600328,,Denver Nuggets @ Philadelphia 76ers,Philadelphia 76ers,Philadelphia 76ers,True,0.528,230.8,222
 2026-12-02,0022600329,,Charlotte Hornets @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.802,212.4,204
@@ -176,10 +176,10 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-02,0022600331,,New York Knicks @ Milwaukee Bucks,New York Knicks,Milwaukee Bucks,False,0.664,224.0,217
 2026-12-02,0022600332,,Los Angeles Lakers @ New Orleans Pelicans,Los Angeles Lakers,Los Angeles Lakers,True,0.746,222.7,252
 2026-12-02,0022600333,,Brooklyn Nets @ Oklahoma City Thunder,Oklahoma City Thunder,Brooklyn Nets,False,0.858,229.6,230
-2026-12-02,0022600336,,Indiana Pacers @ Atlanta Hawks,Atlanta Hawks,Indiana Pacers,False,0.771,222.8,246
-2026-12-02,0022600339,,Toronto Raptors @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.794,216.9,229
 2026-12-02,0022600334,,Sacramento Kings @ Phoenix Suns,Phoenix Suns,Phoenix Suns,True,0.765,219.8,217
 2026-12-02,0022600335,,Minnesota Timberwolves @ LA Clippers,Minnesota Timberwolves,Minnesota Timberwolves,True,0.662,217.1,246
+2026-12-02,0022600336,,Indiana Pacers @ Atlanta Hawks,Atlanta Hawks,Indiana Pacers,False,0.771,222.8,246
+2026-12-02,0022600339,,Toronto Raptors @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.794,216.9,229
 2026-12-03,0022600337,,Washington Wizards @ Miami Heat,Miami Heat,Miami Heat,True,0.805,230.5,246
 2026-12-03,0022600338,,Cleveland Cavaliers @ Chicago Bulls,Cleveland Cavaliers,Cleveland Cavaliers,True,0.566,234.3,220
 2026-12-03,0022600340,,Utah Jazz @ Portland Trail Blazers,Portland Trail Blazers,Portland Trail Blazers,True,0.828,219.7,227
@@ -201,16 +201,16 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-10,0022601216,nba-logistic-form-elo-v1,New York Knicks @ Charlotte Hornets,New York Knicks,New York Knicks,True,0.614,217.5,217
 2026-12-10,0022601217,nba-logistic-form-elo-v1,Chicago Bulls @ Orlando Magic,Orlando Magic,Chicago Bulls,False,0.702,220.4,207
 2026-12-10,0022601218,nba-logistic-form-elo-v1,Indiana Pacers @ Washington Wizards,Indiana Pacers,Washington Wizards,False,0.607,229.0,211
-2026-12-10,0022601227,nba-logistic-form-elo-v1,Detroit Pistons @ Philadelphia 76ers,Detroit Pistons,Detroit Pistons,True,0.523,217.0,203
 2026-12-10,0022601219,nba-logistic-form-elo-v1,New Orleans Pelicans @ Brooklyn Nets,New Orleans Pelicans,Brooklyn Nets,False,0.549,228.4,237
 2026-12-10,0022601220,nba-logistic-form-elo-v1,Cleveland Cavaliers @ Miami Heat,Miami Heat,Miami Heat,True,0.557,235.2,228
 2026-12-10,0022601221,nba-logistic-form-elo-v1,Toronto Raptors @ Milwaukee Bucks,Toronto Raptors,Toronto Raptors,True,0.642,227.1,249
-2026-12-10,0022601228,nba-logistic-form-elo-v1,Portland Trail Blazers @ Dallas Mavericks,Portland Trail Blazers,Dallas Mavericks,False,0.631,222.6,224
 2026-12-10,0022601222,nba-logistic-form-elo-v1,Oklahoma City Thunder @ Phoenix Suns,Oklahoma City Thunder,Oklahoma City Thunder,True,0.569,225.3,227
 2026-12-10,0022601223,nba-logistic-form-elo-v1,Denver Nuggets @ Golden State Warriors,Denver Nuggets,Golden State Warriors,False,0.65,222.9,259
 2026-12-10,0022601224,nba-logistic-form-elo-v1,Utah Jazz @ Los Angeles Lakers,Los Angeles Lakers,Utah Jazz,False,0.797,221.7,239
 2026-12-10,0022601225,nba-logistic-form-elo-v1,Minnesota Timberwolves @ Sacramento Kings,Minnesota Timberwolves,Sacramento Kings,False,0.84,220.9,215
 2026-12-10,0022601226,nba-logistic-form-elo-v1,Houston Rockets @ LA Clippers,Houston Rockets,Houston Rockets,True,0.737,224.5,240
+2026-12-10,0022601227,nba-logistic-form-elo-v1,Detroit Pistons @ Philadelphia 76ers,Detroit Pistons,Detroit Pistons,True,0.523,217.0,203
+2026-12-10,0022601228,nba-logistic-form-elo-v1,Portland Trail Blazers @ Dallas Mavericks,Portland Trail Blazers,Dallas Mavericks,False,0.631,222.6,224
 2026-12-12,0022600342,nba-logistic-form-elo-v1,Charlotte Hornets @ Washington Wizards,Charlotte Hornets,Charlotte Hornets,True,0.599,218.9,186
 2026-12-12,0022600343,nba-logistic-form-elo-v1,Orlando Magic @ Philadelphia 76ers,Philadelphia 76ers,Orlando Magic,False,0.562,215.0,218
 2026-12-12,0022600344,nba-logistic-form-elo-v1,Golden State Warriors @ Cleveland Cavaliers,Cleveland Cavaliers,Golden State Warriors,False,0.571,226.8,222
@@ -234,3 +234,20 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-14,0022600363,nba-logistic-boosted-form-elo-v2,Atlanta Hawks @ Phoenix Suns,Atlanta Hawks,Phoenix Suns,False,0.59,219.7,230
 2026-12-14,0022600364,nba-logistic-boosted-form-elo-v2,Minnesota Timberwolves @ Utah Jazz,Minnesota Timberwolves,Minnesota Timberwolves,True,0.78,226.4,234
 2026-12-14,0022600365,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Los Angeles Lakers,Los Angeles Lakers,Los Angeles Lakers,True,0.807,225.0,214
+2026-12-15,0022600366,nba-logistic-boosted-form-elo-v2,San Antonio Spurs @ Cleveland Cavaliers,San Antonio Spurs,San Antonio Spurs,True,0.729,228.3,230
+2026-12-15,0022600367,nba-logistic-boosted-form-elo-v2,Denver Nuggets @ Portland Trail Blazers,Portland Trail Blazers,Denver Nuggets,False,0.582,228.3,231
+2026-12-17,0022600381,nba-logistic-boosted-form-elo-v2,Portland Trail Blazers @ Indiana Pacers,Portland Trail Blazers,Portland Trail Blazers,True,0.522,226.4,208
+2026-12-17,0022600382,nba-logistic-boosted-form-elo-v2,Dallas Mavericks @ Philadelphia 76ers,Philadelphia 76ers,Philadelphia 76ers,True,0.54,218.8,219
+2026-12-17,0022600383,nba-logistic-boosted-form-elo-v2,Atlanta Hawks @ Denver Nuggets,Denver Nuggets,Atlanta Hawks,False,0.536,226.4,237
+2026-12-18,0022600384,nba-logistic-boosted-form-elo-v2,Oklahoma City Thunder @ Charlotte Hornets,Oklahoma City Thunder,Charlotte Hornets,False,0.604,218.1,230
+2026-12-18,0022600385,nba-logistic-boosted-form-elo-v2,LA Clippers @ Miami Heat,Miami Heat,Miami Heat,True,0.729,220.9,223
+2026-12-18,0022600386,nba-logistic-boosted-form-elo-v2,New York Knicks @ Washington Wizards,New York Knicks,Washington Wizards,False,0.754,221.4,213
+2026-12-18,0022600387,nba-logistic-boosted-form-elo-v2,Utah Jazz @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.861,225.1,273
+2026-12-18,0022600388,nba-logistic-boosted-form-elo-v2,Orlando Magic @ Brooklyn Nets,Orlando Magic,Orlando Magic,True,0.695,216.8,198
+2026-12-18,0022600389,nba-logistic-boosted-form-elo-v2,Cleveland Cavaliers @ Detroit Pistons,Detroit Pistons,Detroit Pistons,True,0.71,218.5,227
+2026-12-18,0022600390,nba-logistic-boosted-form-elo-v2,Golden State Warriors @ Toronto Raptors,Toronto Raptors,Toronto Raptors,True,0.602,225.3,227
+2026-12-18,0022600391,nba-logistic-boosted-form-elo-v2,Houston Rockets @ Memphis Grizzlies,Houston Rockets,Houston Rockets,True,0.579,218.7,235
+2026-12-18,0022600392,nba-logistic-boosted-form-elo-v2,Phoenix Suns @ Milwaukee Bucks,Phoenix Suns,Phoenix Suns,True,0.685,225.9,232
+2026-12-18,0022600393,nba-logistic-boosted-form-elo-v2,Los Angeles Lakers @ Minnesota Timberwolves,Minnesota Timberwolves,Los Angeles Lakers,False,0.587,222.5,247
+2026-12-18,0022600394,nba-logistic-boosted-form-elo-v2,Sacramento Kings @ New Orleans Pelicans,New Orleans Pelicans,Sacramento Kings,False,0.64,224.5,235
+2026-12-18,0022600395,nba-logistic-boosted-form-elo-v2,Chicago Bulls @ San Antonio Spurs,San Antonio Spurs,Chicago Bulls,False,0.803,222.2,218
