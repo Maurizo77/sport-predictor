@@ -231,6 +231,11 @@ def show_football_predictions(base):
     c1.metric("Fixtures screened", len(upcoming))
     c2.metric("Prediction features", len(ACTIVE_FEATURE_GROUPS))
     c3.metric("Latest prediction date", latest_date)
+    if view["DATE"].max() <= today:
+        st.info(
+            f"Saved global fixture predictions extend through {latest_date}. "
+            "Later fixtures will appear after the fixture feed releases them and predictions are refreshed."
+        )
 
     if not historical_feedback.empty:
         historical_feedback["DATE"] = pd.to_datetime(historical_feedback["DATE"], errors="coerce")
@@ -636,6 +641,8 @@ def show_pool_draws(base):
         picks["Date"] = fixture_date.dt.strftime("%Y-%m-%d").fillna("Date unavailable")
 
     st.subheader("Two draws from the current pool")
+    if "COUPON_ID" in all_picks and all_picks["COUPON_ID"].nunique() == 1:
+        st.caption(f"Coupon date: {all_picks['COUPON_ID'].iloc[0]}")
     st.caption(
         "These two picks are selected only from the current 49-match pool, ranked by the "
         "model's draw estimates. Bookmaker draw prices are shown for reference only. "
