@@ -267,8 +267,13 @@ scheduled_dates = pd.to_datetime(X["FIXTURE_DATE"], errors="coerce").dropna()
 coupon_date = None
 coupon_date_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pool_coupon_date.txt")
 try:
-    candidate = pd.Timestamp(open(coupon_date_file, encoding="utf-8").read().strip())
-    if not scheduled_dates.empty and abs((candidate.normalize() - scheduled_dates.min().normalize()).days) <= 3:
+    with open(coupon_date_file, encoding="utf-8") as handle:
+        candidate = pd.Timestamp(handle.read().strip())
+    list_path = os.path.join(os.path.dirname(coupon_date_file), "pool_list.txt")
+    downloaded_coupon = os.path.getmtime(coupon_date_file) >= os.path.getmtime(list_path)
+    if downloaded_coupon and candidate.date() >= predicted_at.date():
+        coupon_date = candidate.date().isoformat()
+    elif not scheduled_dates.empty and abs((candidate.normalize() - scheduled_dates.min().normalize()).days) <= 3:
         coupon_date = candidate.date().isoformat()
 except (OSError, ValueError):
     pass
