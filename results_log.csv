@@ -251,3 +251,14 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-18,0022600393,nba-logistic-boosted-form-elo-v2,Los Angeles Lakers @ Minnesota Timberwolves,Minnesota Timberwolves,Los Angeles Lakers,False,0.587,222.5,247
 2026-12-18,0022600394,nba-logistic-boosted-form-elo-v2,Sacramento Kings @ New Orleans Pelicans,New Orleans Pelicans,Sacramento Kings,False,0.64,224.5,235
 2026-12-18,0022600395,nba-logistic-boosted-form-elo-v2,Chicago Bulls @ San Antonio Spurs,San Antonio Spurs,Chicago Bulls,False,0.803,222.2,218
+2026-12-19,0022600396,nba-logistic-boosted-form-elo-v2,Portland Trail Blazers @ Charlotte Hornets,Portland Trail Blazers,Portland Trail Blazers,True,0.555,215.6,227
+2026-12-19,0022600397,nba-logistic-boosted-form-elo-v2,Orlando Magic @ Atlanta Hawks,Atlanta Hawks,Atlanta Hawks,True,0.611,215.2,190
+2026-12-19,0022600398,nba-logistic-boosted-form-elo-v2,Chicago Bulls @ Dallas Mavericks,Dallas Mavericks,Dallas Mavericks,True,0.651,222.3,235
+2026-12-19,0022600399,nba-logistic-boosted-form-elo-v2,Los Angeles Lakers @ Denver Nuggets,Los Angeles Lakers,Los Angeles Lakers,True,0.539,226.8,220
+2026-12-20,0022600403,nba-logistic-boosted-form-elo-v2,Utah Jazz @ Cleveland Cavaliers,Cleveland Cavaliers,Cleveland Cavaliers,True,0.706,233.0,234
+2026-12-20,0022600404,nba-logistic-boosted-form-elo-v2,Sacramento Kings @ Miami Heat,Miami Heat,Miami Heat,True,0.829,224.8,226
+2026-12-20,0022600405,nba-logistic-boosted-form-elo-v2,Oklahoma City Thunder @ Atlanta Hawks,Atlanta Hawks,Oklahoma City Thunder,False,0.507,220.1,230
+2026-12-20,0022600406,nba-logistic-boosted-form-elo-v2,San Antonio Spurs @ New Orleans Pelicans,San Antonio Spurs,San Antonio Spurs,True,0.785,226.2,205
+2026-12-20,0022600407,nba-logistic-boosted-form-elo-v2,Detroit Pistons @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.695,217.6,233
+2026-12-20,0022600408,nba-logistic-boosted-form-elo-v2,Golden State Warriors @ Milwaukee Bucks,Golden State Warriors,Golden State Warriors,True,0.693,232.5,217
+2026-12-20,0022600409,nba-logistic-boosted-form-elo-v2,Indiana Pacers @ LA Clippers,Indiana Pacers,Indiana Pacers,True,0.564,221.2,256
