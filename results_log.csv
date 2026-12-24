@@ -262,3 +262,16 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-20,0022600407,nba-logistic-boosted-form-elo-v2,Detroit Pistons @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.695,217.6,233
 2026-12-20,0022600408,nba-logistic-boosted-form-elo-v2,Golden State Warriors @ Milwaukee Bucks,Golden State Warriors,Golden State Warriors,True,0.693,232.5,217
 2026-12-20,0022600409,nba-logistic-boosted-form-elo-v2,Indiana Pacers @ LA Clippers,Indiana Pacers,Indiana Pacers,True,0.564,221.2,256
+2026-12-21,0022600410,nba-logistic-boosted-form-elo-v2,Philadelphia 76ers @ Charlotte Hornets,Philadelphia 76ers,Charlotte Hornets,False,0.56,212.7,203
+2026-12-21,0022600411,nba-logistic-boosted-form-elo-v2,New York Knicks @ Cleveland Cavaliers,New York Knicks,Cleveland Cavaliers,False,0.54,224.9,207
+2026-12-21,0022600412,nba-logistic-boosted-form-elo-v2,Sacramento Kings @ Orlando Magic,Orlando Magic,Orlando Magic,True,0.831,216.7,239
+2026-12-21,0022600413,nba-logistic-boosted-form-elo-v2,Portland Trail Blazers @ Brooklyn Nets,Portland Trail Blazers,Brooklyn Nets,False,0.691,219.9,207
+2026-12-21,0022600414,nba-logistic-boosted-form-elo-v2,Chicago Bulls @ Miami Heat,Miami Heat,Miami Heat,True,0.723,225.3,250
+2026-12-21,0022600415,nba-logistic-boosted-form-elo-v2,Phoenix Suns @ Minnesota Timberwolves,Minnesota Timberwolves,Phoenix Suns,False,0.714,224.8,232
+2026-12-21,0022600416,nba-logistic-boosted-form-elo-v2,Memphis Grizzlies @ New Orleans Pelicans,Memphis Grizzlies,Memphis Grizzlies,True,0.614,220.5,192
+2026-12-21,0022600417,nba-logistic-boosted-form-elo-v2,Milwaukee Bucks @ San Antonio Spurs,San Antonio Spurs,San Antonio Spurs,True,0.891,227.0,221
+2026-12-21,0022600418,nba-logistic-boosted-form-elo-v2,Indiana Pacers @ Los Angeles Lakers,Los Angeles Lakers,Los Angeles Lakers,True,0.766,225.2,217
+2026-12-21,0022600419,nba-logistic-boosted-form-elo-v2,Denver Nuggets @ LA Clippers,Denver Nuggets,Denver Nuggets,True,0.659,225.0,214
+2026-12-22,0022600420,nba-logistic-boosted-form-elo-v2,Toronto Raptors @ Washington Wizards,Toronto Raptors,Washington Wizards,False,0.677,220.4,211
+2026-12-22,0022600421,nba-logistic-boosted-form-elo-v2,Detroit Pistons @ Oklahoma City Thunder,Oklahoma City Thunder,Detroit Pistons,False,0.539,219.2,244
+2026-12-22,0022600422,nba-logistic-boosted-form-elo-v2,Dallas Mavericks @ Golden State Warriors,Dallas Mavericks,Dallas Mavericks,True,0.504,227.8,246
