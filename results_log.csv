@@ -275,3 +275,12 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-22,0022600420,nba-logistic-boosted-form-elo-v2,Toronto Raptors @ Washington Wizards,Toronto Raptors,Washington Wizards,False,0.677,220.4,211
 2026-12-22,0022600421,nba-logistic-boosted-form-elo-v2,Detroit Pistons @ Oklahoma City Thunder,Oklahoma City Thunder,Detroit Pistons,False,0.539,219.2,244
 2026-12-22,0022600422,nba-logistic-boosted-form-elo-v2,Dallas Mavericks @ Golden State Warriors,Dallas Mavericks,Dallas Mavericks,True,0.504,227.8,246
+2026-12-26,0022600441,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Brooklyn Nets,Brooklyn Nets,Brooklyn Nets,True,0.592,220.0,223
+2026-12-26,0022600442,nba-logistic-boosted-form-elo-v2,Toronto Raptors @ Orlando Magic,Orlando Magic,Orlando Magic,True,0.685,220.4,178
+2026-12-26,0022600443,nba-logistic-boosted-form-elo-v2,Detroit Pistons @ Chicago Bulls,Detroit Pistons,Detroit Pistons,True,0.577,224.0,221
+2026-12-26,0022600444,nba-logistic-boosted-form-elo-v2,Phoenix Suns @ Dallas Mavericks,Dallas Mavericks,Dallas Mavericks,True,0.609,225.3,226
+2026-12-26,0022600445,nba-logistic-boosted-form-elo-v2,Memphis Grizzlies @ LA Clippers,Memphis Grizzlies,Memphis Grizzlies,True,0.68,220.4,222
+2026-12-28,0022600458,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Toronto Raptors,Toronto Raptors,Toronto Raptors,True,0.654,225.0,203
+2026-12-28,0022600459,nba-logistic-boosted-form-elo-v2,Cleveland Cavaliers @ Boston Celtics,Boston Celtics,Boston Celtics,True,0.795,225.1,254
+2026-12-28,0022600460,nba-logistic-boosted-form-elo-v2,Golden State Warriors @ Phoenix Suns,Phoenix Suns,Phoenix Suns,True,0.617,229.1,217
+2026-12-28,0022600461,nba-logistic-boosted-form-elo-v2,Minnesota Timberwolves @ Denver Nuggets,Denver Nuggets,Minnesota Timberwolves,False,0.57,230.2,214
