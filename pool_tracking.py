@@ -37,35 +37,28 @@ def score_pool_predictions(base):
     home_goals = []
     away_goals = []
     result_dates = []
+    excluded = []
     for row in history.itertuples():
         candidates = games[
             games["HomeTeam"].astype(str).eq(str(row.HomeTeam))
             & games["AwayTeam"].astype(str).eq(str(row.AwayTeam))
         ]
         predicted_at = pd.to_datetime(str(row.PREDICTED_AT).replace(" WAT", ""), errors="coerce")
-        if pd.notna(row.FIXTURE_DATE):
-            expected_date = row.FIXTURE_DATE.normalize()
-            exact = candidates[candidates["RESULT_DATE"].dt.normalize().eq(expected_date)]
-            if not exact.empty:
-                candidates = exact
-            else:
-                earliest = expected_date - pd.Timedelta(days=2)
-                if pd.notna(predicted_at):
-                    earliest = max(earliest, predicted_at.normalize())
-                latest = max(
-                    expected_date + pd.Timedelta(days=14),
-                    (predicted_at.normalize() + pd.Timedelta(days=14))
-                    if pd.notna(predicted_at) else expected_date + pd.Timedelta(days=14),
-                )
-                candidates = candidates[candidates["RESULT_DATE"].between(earliest, latest)]
-                if not candidates.empty:
-                    candidates = candidates.assign(
-                        _DATE_DISTANCE=(candidates["RESULT_DATE"].dt.normalize() - expected_date).abs()
-                    ).sort_values("_DATE_DISTANCE")
-        elif pd.notna(predicted_at):
-            candidates = candidates[candidates["RESULT_DATE"].between(
-                predicted_at.normalize(), predicted_at.normalize() + pd.Timedelta(days=28)
-            )]
+        coupon = pd.to_datetime(row.COUPON_ID, errors="coerce")
+        expected = row.FIXTURE_DATE if pd.notna(row.FIXTURE_DATE) else coupon
+        # A missing kickoff date must never let a later coupon settle this one.
+        invalid = pd.isna(coupon) or pd.isna(predicted_at) or abs((expected - coupon).days) > 2
+        excluded.append(invalid)
+        if invalid:
+            candidates = candidates.iloc[:0]
+        else:
+            earliest = max(coupon - pd.Timedelta(days=2), predicted_at.normalize())
+            latest = coupon + pd.Timedelta(days=2)
+            candidates = candidates[candidates["RESULT_DATE"].between(earliest, latest)]
+            if pd.notna(row.FIXTURE_DATE):
+                candidates = candidates[candidates["RESULT_DATE"].eq(expected)]
+            if len(candidates) != 1:
+                candidates = candidates.iloc[:0]
         if candidates.empty:
             home_goals.append(pd.NA)
             away_goals.append(pd.NA)
@@ -79,12 +72,26 @@ def score_pool_predictions(base):
     history["RESULT_DATE"] = result_dates
     history["ACTUAL_HOME_GOALS"] = home_goals
     history["ACTUAL_AWAY_GOALS"] = away_goals
+    matched = history["RESULT_DATE"].notna()
+    duplicate = matched & history.duplicated(["HomeTeam", "AwayTeam", "RESULT_DATE"], keep=False)
+    history.loc[duplicate, ["RESULT_DATE", "ACTUAL_HOME_GOALS", "ACTUAL_AWAY_GOALS"]] = pd.NA
+    excluded = pd.Series(excluded, index=history.index) | duplicate
+    # An archived coupon repeated under a different week is not an open forecast.
+    for _, group in history.groupby("COUPON_ID"):
+        if group["RESULT_DATE"].notna().any():
+            continue
+        pairs = set(zip(group["HomeTeam"], group["AwayTeam"]))
+        for _, completed in history.loc[matched & ~duplicate].groupby("COUPON_ID"):
+            if pairs == set(zip(completed["HomeTeam"], completed["AwayTeam"])):
+                excluded.loc[group.index] = True
+                break
     settled = history["ACTUAL_HOME_GOALS"].notna() & history["ACTUAL_AWAY_GOALS"].notna()
     history["DRAW_HIT"] = pd.Series(pd.NA, index=history.index, dtype="boolean")
     history.loc[settled, "DRAW_HIT"] = (
         history.loc[settled, "ACTUAL_HOME_GOALS"] == history.loc[settled, "ACTUAL_AWAY_GOALS"]
     )
     history["RESULT_STATUS"] = settled.map({True: "Completed", False: "Pending"})
+    history.loc[excluded, "RESULT_STATUS"] = "Excluded"
 
     results_path = os.path.join(base, RESULTS_FILE)
     with tempfile.NamedTemporaryFile(
