@@ -2,9 +2,8 @@ import os
 import subprocess
 import sys
 
-import pandas as pd
 import streamlit as st
-from predict_europe import LEAGUES
+from european_view import LEAGUES, show_european_basketball
 
 from football_predictions_view import (
     show_football_feedback,
@@ -180,23 +179,7 @@ def european_basketball_view(league):
     if st.button("Refresh EuroLeague and EuroCup"):
         with st.spinner("Checking fixtures and results..."):
             st.code(run_script("predict_europe.py"), language="text")
-    path = os.path.join(BASE, f"{LEAGUES[league]}_basketball_picks.csv")
-    if not os.path.isfile(path):
-        st.info("Refresh to load fixtures and predictions.")
-        return
-    log = pd.read_csv(path)
-    settled = log[log.winner.notna()]
-    if not settled.empty:
-        wins = (settled.pick == settled.winner).sum()
-        st.caption(f"Recorded forecasts won {wins} of {len(settled)} settled games.")
-    upcoming = log[pd.to_datetime(log.start, utc=True) > pd.Timestamp.now(tz="UTC")]
-    if upcoming.empty:
-        st.info("No upcoming forecasts saved.")
-        return
-    table = upcoming[["tipoff", "away_name", "home_name", "pick", "confidence", "projected_total"]].copy()
-    table.confidence = table.confidence.map("{:.1%}".format)
-    table.columns = ["Tipoff", "Away", "Home", "Pick", "Win chance", "Projected total"]
-    st.dataframe(table, hide_index=True)
+    show_european_basketball(BASE, league)
 
 
 sport = st.radio("Sport", [NBA, *LEAGUES, "Football"], horizontal=True)

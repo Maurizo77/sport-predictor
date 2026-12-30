@@ -13,6 +13,10 @@ BRANCH = "main"
 FILES = [
     "app.py",
     "app_online.py",
+    "european_view.py",
+    "predict_europe.py",
+    "E_basketball_picks.csv",
+    "U_basketball_picks.csv",
     "subscriber_access.py",
     "football_predictions_view.py",
     "football_market_odds.py",

@@ -1,6 +1,7 @@
 import os
 
 import streamlit as st
+from european_view import LEAGUES, show_european_basketball
 
 from football_predictions_view import (
     show_football_feedback,
@@ -23,7 +24,7 @@ REVIEW_HISTORY_DIR = os.environ.get("PICK_REVIEW_HISTORY_DIR") or BASE
 st.set_page_config(page_title=APP_NAME + " by " + DEVELOPER, page_icon="🏆")
 require_active_subscriber()
 st.title("🏆 " + APP_NAME)
-st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
+st.caption("Basketball and football predictions. Built by " + DEVELOPER + ".")
 
 
 def basketball_view():
@@ -54,9 +55,11 @@ def football_view():
         show_pick_review(REVIEW_HISTORY_DIR, "Football", session_only=True)
 
 
-sport = st.radio("Sport", ["Basketball (NBA)", "Football"], horizontal=True)
+sport = st.radio("Sport", ["Basketball (NBA)", *LEAGUES, "Football"], horizontal=True)
 if sport == "Basketball (NBA)":
     basketball_view()
+elif sport in LEAGUES:
+    show_european_basketball(BASE, sport)
 else:
     football_view()
 
