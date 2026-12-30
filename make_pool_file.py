@@ -2,6 +2,7 @@ import difflib
 import os
 import re
 import sys
+import tempfile
 
 import pandas as pd
 
@@ -12,7 +13,7 @@ OUT_FILE = "pool_fixtures.csv"
 
 if not os.path.exists(LIST_FILE):
     print("Create", LIST_FILE, "first: paste your coupon there, one match per line (Home v Away).")
-    raise SystemExit
+    raise SystemExit(1)
 
 history = pd.read_csv("football_games.csv", usecols=["HomeTeam", "AwayTeam"])
 known = sorted(set(history["HomeTeam"].dropna()) | set(history["AwayTeam"].dropna()))
@@ -27,6 +28,25 @@ def norm(text):
 norm_to_known = {norm(k): k for k in known}
 
 ALIASES = {
+    "raith": "Raith Rvs",
+    "inverness": "Inverness C",
+    "airdrie": "Airdrie Utd",
+    "e kilbride": "East Kilbride",
+    "c rangers": "Cove Rangers",
+    "annan": "Annan Athletic",
+    "k hearts": "Kelty Hearts",
+    "sutton utd": "Sutton",
+    "nott m for": "Nott'm Forest",
+    "cambridge u": "Cambridge",
+    "bristol r": "Bristol Rvs",
+    "queen s pk": "Queens Park",
+    "queen o sth": "Queen of Sth",
+    "edinburgh c": "Edinburgh City",
+    "stirling a": "Stirling",
+    "forest g": "Forest Green",
+    "r vallecano": "Vallecano",
+    "atl madrid": "Ath Madrid",
+    "espanyol": "Espanol",
     "manchester united": "Man United",
     "man utd": "Man United",
     "aston v": "Aston Villa",
@@ -119,9 +139,6 @@ def resolve(name):
     target = ALIASES.get(n)
     if target and target in known:
         return target, "alias", []
-    close = difflib.get_close_matches(n, list(norm_to_known), n=1, cutoff=0.8)
-    if close:
-        return norm_to_known[close[0]], "check", []
     options = difflib.get_close_matches(n, list(norm_to_known), n=3, cutoff=0.5)
     return None, "missing", [norm_to_known[o] for o in options]
 
@@ -145,7 +162,6 @@ def parse(line):
 
 
 rows = []
-checks = []
 missing = []
 bad = []
 with open(LIST_FILE, encoding="utf-8-sig") as handle:
@@ -165,21 +181,11 @@ with open(LIST_FILE, encoding="utf-8-sig") as handle:
                 if target is None:
                     missing.append((original, options))
             continue
-        for target, status, options, original in results:
-            if status == "check":
-                checks.append((original, target))
         rows.append({
             "HomeTeam": results[0][0], "AwayTeam": results[1][0],
             "OddsHome": odds[0], "OddsDraw": odds[1], "OddsAway": odds[2],
         })
 
-pd.DataFrame(rows).to_csv(OUT_FILE, index=False)
-print("Fixtures written to", OUT_FILE + ":", len(rows))
-if checks:
-    print()
-    print("Please CHECK these guesses (we changed the spelling to the closest name):")
-    for original, target in checks:
-        print("  ", original, "->", target)
 if missing:
     print()
     print("NOT FOUND (these fixtures were left out). Fix the spelling in", LIST_FILE, "and run again:")
@@ -190,5 +196,20 @@ if bad:
     print("Lines I could not read (use 'Home v Away'):")
     for line in bad:
         print("  ", line)
+
+fixtures = pd.DataFrame(rows)
+if missing or bad or len(fixtures) != 49:
+    raise SystemExit(f"Resolved {len(fixtures)} of 49 fixtures. Correct the coupon before refreshing.")
+if fixtures.duplicated(["HomeTeam", "AwayTeam"]).any() or fixtures.HomeTeam.eq(fixtures.AwayTeam).any():
+    raise SystemExit("Duplicate or invalid fixtures in the coupon.")
+with tempfile.NamedTemporaryFile(dir=".", delete=False, suffix=".tmp") as temporary:
+    path = temporary.name
+try:
+    fixtures.to_csv(path, index=False)
+    os.replace(path, OUT_FILE)
+finally:
+    if os.path.exists(path):
+        os.remove(path)
+print("Fixtures written to", OUT_FILE + ":", len(fixtures))
 
     
