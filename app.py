@@ -27,7 +27,7 @@ st.title("🏆 " + APP_NAME)
 st.caption("NBA and football predictions. Built by " + DEVELOPER + ".")
 
 
-def run_script(script):
+def run_script(script, *args):
     child_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     # Streamlit Cloud secrets are not inherited by child processes. The football
     # predictor uses this key only to fetch the Champions League event schedule;
@@ -40,7 +40,7 @@ def run_script(script):
         pass
     try:
         result = subprocess.run(
-            [sys.executable, os.path.join(BASE, script)],
+            [sys.executable, os.path.join(BASE, script), *args],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -131,10 +131,8 @@ def football_view():
             st.caption("Manual fallback: pool fixtures are read from pool_list.txt.")
             if st.button("Refresh top two pool draws"):
                 with st.spinner("Resolving and rating the pool fixtures..."):
-                    pool_file_output = run_script("make_pool_file.py")
-                    draw_output = run_script("pool_draws.py")
-                    results_output = run_script("update_pool_results.py")
-                st.code(pool_file_output + "\n" + draw_output + "\n" + results_output, language="text")
+                    output = run_script("refresh_pool.py", "--manual")
+                st.code(output, language="text")
             show_pool_draws(BASE)
 
         with tab_global:
