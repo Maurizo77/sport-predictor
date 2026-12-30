@@ -821,6 +821,8 @@ def show_pool_draw_results(base):
         if column in history:
             history[column] = pd.to_datetime(history[column], errors="coerce")
 
+    if "RESULT_STATUS" in history:
+        history = history[history["RESULT_STATUS"].ne("Excluded")]
     selected = history[history["DRAW_PICK"]].copy()
     if selected.empty:
         st.info("No saved two-draw selections were found in the weekly pool history.")
