@@ -6,7 +6,9 @@ import streamlit as st
 from scipy.stats import poisson
 from sklearn.isotonic import IsotonicRegression
 from football_feedback import FEEDBACK_FILE, build_feedback, update_feedback_file
-from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, FEATURE_GROUPS
+from football_market_features import (
+    ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, COUNT_MARKETS, FEATURE_GROUPS, needs_market_line,
+)
 from event_time import FOOTBALL_FEED_TIMEZONE, NIGERIA_TIMEZONE
 
 
@@ -47,6 +49,84 @@ def _h2h_chain_text(value):
     if pd.isna(streak):
         return "Not recorded"
     return f"{int(streak)} in a row" if streak >= 2 else "None"
+
+
+def _market_lines(upcoming):
+    """Keep each edited row tied to its fixture when the schedule changes."""
+    if upcoming.empty:
+        return pd.DataFrame(index=upcoming.index), "Match"
+    with st.expander("Enter your site's shots and fouls lines", expanded=True):
+        scope = st.radio("Market", ["Match", "Home team", "Away team"], horizontal=True)
+        st.caption(
+            "Enter the offered half-point lines, such as 9.5. Leave unavailable markets blank. "
+            "Only entered lines for the selected market appear in the rankings."
+        )
+        fixtures = upcoming[["League", "Match", "Kickoff (WAT)"]].copy()
+        fixtures.insert(0, "Date", upcoming["DATE"].dt.strftime("%Y-%m-%d"))
+        labels = list(COUNT_MARKETS.values())
+        for label in labels:
+            fixtures[label] = float("nan")
+        schedule = pd.util.hash_pandas_object(fixtures, index=True).sum()
+        edited = st.data_editor(
+            fixtures, hide_index=True, disabled=["Date", "League", "Match", "Kickoff (WAT)"],
+            column_config={
+                label: st.column_config.NumberColumn(
+                    label, min_value=0.5, max_value=99.5, step=1.0, format="%.1f"
+                ) for label in labels
+            },
+            key=f"football_lines_{scope}_{schedule}", use_container_width=True,
+        )
+        lines = edited[labels]
+        invalid = lines.notna() & ((lines % 1 != 0.5) | (lines < 0.5) | (lines > 99.5))
+        if invalid.any().any():
+            st.warning("Enter half-point lines from 0.5 to 99.5. Whole lines can push and are excluded.")
+        return lines.mask(invalid), scope
+
+
+def _count_selections(upcoming, lines, scope, adjusted, calibrated):
+    """Evaluate the exact line, reusing calibration only for the same match market."""
+    groups = {}
+    checks = []
+    sides = ["HOME", "AWAY"] if scope == "Match" else [scope.split()[0].upper()]
+    for stat, label in COUNT_MARKETS.items():
+        group = f"{label} ({scope.lower()})"
+        groups[group] = []
+        if label not in lines:
+            continue
+        for line in sorted(lines[label].dropna().unique()):
+            selected = lines[label].eq(line)
+            columns = [f"EXP_{side}_{stat}" for side in sides]
+            rates = upcoming.reindex(columns=columns).apply(pd.to_numeric, errors="coerce")
+            rate = rates.sum(axis=1, min_count=len(columns)).where(selected)
+            rate = rate.where(rate >= 0)
+            suffix = str(int(line * 10))
+            over = pd.Series(poisson.sf(int(line), rate), index=upcoming.index)
+            for direction, probability in (("over", over), ("under", 1 - over)):
+                column = f"P_{direction.upper()}{suffix}_{stat}"
+                key = f"{stat.lower()}_{direction}{suffix}"
+                if stat == "SHOTS_ON_TARGET" and suffix == "75":
+                    key = f"sot_{direction}75"
+                if scope != "Match":
+                    key = f"{sides[0].lower()}_{key}"
+                    column = f"{sides[0]}_{column}"
+                if scope == "Match" and column in upcoming and key in adjusted:
+                    probability = upcoming[column].where(selected).fillna(over if direction == "over" else 1 - over)
+                    adjusted[key] = adjusted[key].where(selected).fillna(probability)
+                else:
+                    adjusted[key] = probability
+                    calibrated[key] = False
+                upcoming[column] = probability
+                selection = f"{direction.title()} {line:.1f} {label.lower()}"
+                groups[group].append((key, selection, column, None))
+            for index in rate[selected].index:
+                checks.append({
+                    "Date": upcoming.at[index, "DATE"].date(), "Match": upcoming.at[index, "Match"],
+                    "Market": group, "Line": line,
+                    "Expected": round(rate.at[index], 1),
+                    "Over": f"{over.at[index]:.1%}" if pd.notna(over.at[index]) else "Unavailable",
+                    "Under": f"{1 - over.at[index]:.1%}" if pd.notna(over.at[index]) else "Unavailable",
+                })
+    return groups, checks
 
 
 def show_football_predictions(base):
@@ -225,7 +305,7 @@ def show_football_predictions(base):
     kickoff_wat = kickoff_naive.dt.tz_localize(NIGERIA_TIMEZONE)
     has_not_started |= same_day & (kickoff_wat.isna() | (kickoff_wat > now_wat))
     not_completed = pd.Series([key not in completed_keys for key in fixture_keys], index=view.index)
-    upcoming = view[has_not_started & not_completed]
+    upcoming = view[has_not_started & not_completed].copy()
     latest_date = view["DATE"].max().strftime("%Y-%m-%d")
     c1, c2, c3 = st.columns(3)
     c1.metric("Fixtures screened", len(upcoming))
@@ -323,18 +403,29 @@ def show_football_predictions(base):
                 adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
                 calibration_applied[negative] = calibration_applied.get(positive, False)
 
+    lines, scope = _market_lines(upcoming)
+    ranking_groups = {
+        group: markets for group, markets in ACTIVE_FEATURE_GROUPS.items()
+        if not needs_market_line(markets[0][2])
+    }
+    count_groups, checks = _count_selections(
+        upcoming, lines, scope, adjusted_probabilities, calibration_applied
+    )
+    ranking_groups.update(count_groups)
+    if checks:
+        st.caption("Model estimates at your entered lines before the confidence filter.")
+        st.dataframe(pd.DataFrame(checks), hide_index=True, use_container_width=True)
     confidence_floor = st.slider(
         "Minimum model confidence in feature lists", min_value=50, max_value=95,
         value=70, step=5, key="football_feature_confidence",
     ) / 100
     st.caption(
         "Open a feature heading to see qualifying upcoming selections ranked by confidence. "
-        "Shots and fouls show exact over/under probabilities for lines from 15.5 to 35.5. "
-        "Match the displayed line to the one available for that fixture on your betting site. "
+        "Shots and fouls use the lines you entered for each fixture. "
         "One match can appear under several features. Confidence is an estimate, not a guarantee."
     )
     overall_candidates = []
-    for group, markets in ACTIVE_FEATURE_GROUPS.items():
+    for group, markets in ranking_groups.items():
         for key, label, probability_column, _actual_event in markets:
             if probability_column not in upcoming.columns:
                 continue
@@ -423,7 +514,7 @@ def show_football_predictions(base):
     else:
         st.info("No upcoming fixture predictions are available.")
 
-    for group, markets in ACTIVE_FEATURE_GROUPS.items():
+    for group, markets in ranking_groups.items():
         selections = []
         for key, label, probability_column, _actual_event in markets:
             if probability_column not in upcoming.columns:
@@ -456,7 +547,9 @@ def show_football_predictions(base):
         else:
             match_count = 0
         with st.expander(f"{group} — {len(feature_rows)} selections across {match_count} matches"):
-            if feature_rows.empty:
+            if not markets:
+                st.info("Enter an offered line above to check this market.")
+            elif feature_rows.empty:
                 st.info("No upcoming selection meets the current confidence filter for this feature.")
             else:
                 st.dataframe(
@@ -618,17 +711,21 @@ def show_pool_draws(base):
         return
 
     all_picks = pool.copy()
-    if len(all_picks) != 49:
-        st.warning(
-            f"The saved coupon has {len(all_picks)} rated fixtures, not 49. Refresh the full weekly coupon "
-            "before relying on the two-draw selection."
-        )
     all_picks["MODEL"] = pd.to_numeric(all_picks["MODEL"], errors="coerce")
-    all_picks = all_picks.dropna(subset=["MODEL"]).sort_values("MODEL", ascending=False)
-    if all_picks.empty:
-        st.info("No pool draw probabilities found. Refresh the current 49-fixture coupon.")
+    if len(all_picks) != 49 or all_picks["MODEL"].isna().any() or all_picks.duplicated(["HomeTeam", "AwayTeam"]).any():
+        st.warning("The saved forecast is incomplete. Refresh the full 49-match coupon.")
         return
-    picks = all_picks.head(2).copy()
+    if "RANK" in all_picks:
+        all_picks = all_picks.sort_values("RANK")
+    else:
+        all_picks = all_picks.sort_values("MODEL", ascending=False)
+    if "DRAW_PICK" in all_picks:
+        picks = all_picks[all_picks["DRAW_PICK"].astype(str).str.lower().eq("true")].copy()
+        if len(picks) != 2:
+            st.warning("The saved forecast needs two draw selections. Refresh the coupon.")
+            return
+    else:
+        picks = all_picks.head(2).copy()
     picks["League"] = picks["LEAGUE"].map(LEAGUE_NAMES).fillna(picks["LEAGUE"])
     picks["Match"] = picks["HomeTeam"].astype(str) + " vs " + picks["AwayTeam"].astype(str)
     picks["Model draw chance"] = (picks["MODEL"] * 100).round(0).astype(int).astype(str) + "%"
@@ -638,19 +735,31 @@ def show_pool_draws(base):
         picks["Draw chain"] = picks["H2H_DRAW_STREAK"].map(_h2h_chain_text)
     if "FIXTURE_DATE" in picks:
         fixture_date = pd.to_datetime(picks["FIXTURE_DATE"], errors="coerce")
-        picks["Date"] = fixture_date.dt.strftime("%Y-%m-%d").fillna("Date unavailable")
+        if fixture_date.notna().any():
+            picks["Date"] = fixture_date.dt.strftime("%Y-%m-%d").fillna("Date unavailable")
 
-    st.subheader("Two draws from the current pool")
+    st.subheader("Two saved draw picks")
     if "COUPON_ID" in all_picks and all_picks["COUPON_ID"].nunique() == 1:
-        st.caption(f"Coupon date: {all_picks['COUPON_ID'].iloc[0]}")
+        saved_date = str(all_picks["COUPON_ID"].iloc[0])
+        st.caption(f"Coupon date: {saved_date} · 49 fixtures rated")
+        date_path = os.path.join(base, "pool_coupon_date.txt")
+        list_path = os.path.join(base, "pool_list.txt")
+        if os.path.exists(date_path) and os.path.exists(list_path):
+            if os.path.getmtime(list_path) > os.path.getmtime(path):
+                st.warning("The fixture list changed after these picks were saved. Refresh the draw picks.")
+            elif os.path.getmtime(date_path) >= os.path.getmtime(list_path):
+                with open(date_path, encoding="utf-8") as handle:
+                    current_date = handle.read().strip()
+                if current_date != saved_date:
+                    st.warning(f"The {current_date} coupon still needs a forecast. These picks are for {saved_date}.")
     st.caption(
-        "These two picks are selected only from the current 49-match pool, ranked by the "
+        "These two picks are selected from the saved 49-match pool, ranked by the "
         "model's draw estimates. Bookmaker draw prices are shown for reference only. "
         "Probabilities are estimates, not guarantees."
     )
     columns = (["Date"] if "Date" in picks else []) + ["League", "Match", "Model draw chance"]
     columns += [column for column in ("Past H2H", "Recent H2H", "Draw chain") if column in picks]
-    if "BOOK" in picks.columns:
+    if "BOOK" in picks.columns and picks["BOOK"].notna().any():
         book = pd.to_numeric(picks["BOOK"], errors="coerce")
         picks["Bookmaker draw chance"] = book.map(
             lambda value: "—" if pd.isna(value) else str(int(round(value * 100))) + "%"
@@ -668,7 +777,7 @@ def show_pool_draws(base):
         journal["Past H2H"] = journal.apply(_h2h_record_text, axis=1)
         journal["Recent H2H"] = journal["H2H_RECENT"].fillna("Not recorded")
         journal["Draw chain"] = journal["H2H_DRAW_STREAK"].map(_h2h_chain_text)
-        with st.expander("Head-to-head journal for this coupon"):
+        with st.expander("All 49 fixtures and head-to-head records"):
             st.caption(
                 "Past same-league meetings only. Recent results are newest first: D = draw, "
                 "H = this coupon's home team won, A = this coupon's away team won. "

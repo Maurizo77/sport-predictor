@@ -1,6 +1,5 @@
 import os
 
-import pandas as pd
 import streamlit as st
 
 from football_predictions_view import (
@@ -12,7 +11,7 @@ from football_predictions_view import (
 from pick_review import NBA
 from pick_review_view import show_pick_review
 from results_view import show_results
-from team_names import full
+from picks_view import show_basketball_picks
 from subscriber_access import require_active_subscriber
 
 DEVELOPER = "ENGR Maurizo"
@@ -31,23 +30,7 @@ def basketball_view():
     tab_picks, tab_results, tab_review = st.tabs(["Today's picks", "Results", "Review picks"])
 
     with tab_picks:
-        log_path = os.path.join(BASE, "predictions_log.csv")
-        if os.path.exists(log_path):
-            log = pd.read_csv(log_path, dtype={"GAME_ID": str})
-            latest = log[log["DATE"] == log["DATE"].max()].copy()
-            latest["Game"] = latest["AWAY"].map(full) + " @ " + latest["HOME"].map(full)
-            latest["Pick"] = latest["PICK"].map(full)
-            latest["Confidence %"] = (
-                latest["HOME_WIN_PROB"].apply(lambda p: max(p, 1 - p)) * 100
-            ).round(0)
-            latest["Predicted total"] = latest["PRED_TOTAL"]
-            st.caption("Latest saved predictions, for " + str(log["DATE"].max()))
-            st.dataframe(
-                latest[["Game", "Pick", "Confidence %", "Predicted total"]],
-                hide_index=True,
-            )
-        else:
-            st.info("No predictions saved yet.")
+        show_basketball_picks(BASE)
 
     with tab_results:
         show_results(BASE)

@@ -81,3 +81,14 @@ FEATURE_GROUPS = {
 }
 
 ACTIVE_FEATURE_GROUPS = FEATURE_GROUPS
+
+# These markets need a fixture-specific line before they can be ranked.
+COUNT_MARKETS = {
+    "SHOTS": "Total shots",
+    "SHOTS_ON_TARGET": "Shots on target",
+    "FOULS": "Fouls",
+}
+
+
+def needs_market_line(probability_column):
+    return probability_column.endswith(("_SHOTS", "_SHOTS_ON_TARGET", "_FOULS"))
