@@ -358,7 +358,7 @@ results_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pool_dr
 if os.path.exists(results_file):
     try:
         past = pd.read_csv(results_file, encoding="utf-8-sig")
-        required = {"COUPON_ID", "PREDICTED_AT", "MODEL_RAW", "ACTUAL_HOME_GOALS", "ACTUAL_AWAY_GOALS"}
+        required = {"COUPON_ID", "PREDICTED_AT", "MODEL_RAW", "ACTUAL_HOME_GOALS", "ACTUAL_AWAY_GOALS", "RESULT_DATE"}
         if required.issubset(past.columns):
             past["MODEL_RAW"] = pd.to_numeric(past["MODEL_RAW"], errors="coerce")
             past["ACTUAL_HOME_GOALS"] = pd.to_numeric(past["ACTUAL_HOME_GOALS"], errors="coerce")
@@ -368,15 +368,20 @@ if os.path.exists(results_file):
                 errors="coerce",
             )
             past["ACTUAL_DRAW"] = past["ACTUAL_HOME_GOALS"].eq(past["ACTUAL_AWAY_GOALS"])
+            result_dates = pd.to_datetime(past["RESULT_DATE"], errors="coerce")
+            coupon_dates = pd.to_datetime(past["COUPON_ID"], errors="coerce")
             valid = (
                 past["MODEL_RAW"].notna()
+                & (result_dates - coupon_dates).abs().le(pd.Timedelta(days=2))
+                & result_dates.lt(predicted_at.tz_localize(None).normalize())
+                & result_dates.ge(past["FORECASTED_AT"].dt.normalize())
                 & past["ACTUAL_HOME_GOALS"].notna()
                 & past["ACTUAL_AWAY_GOALS"].notna()
                 & past["FORECASTED_AT"].notna()
                 & past["COUPON_ID"].astype(str).ne(coupon_date)
                 & past["FORECASTED_AT"].lt(predicted_at.tz_localize(None))
             )
-            past = past.loc[valid]
+            past = past.loc[valid].drop_duplicates(["HomeTeam", "AwayTeam", "RESULT_DATE"], keep=False)
             calibration_rows = len(past)
             if (
                 calibration_rows >= MIN_POOL_CALIBRATION_ROWS
