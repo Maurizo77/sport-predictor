@@ -10,7 +10,7 @@ results = score_pool_predictions(BASE)
 if results.empty:
     print("No saved pool history or match results are available yet.")
 else:
-    selected = results[results["DRAW_PICK"]]
+    selected = results[results["DRAW_PICK"] & results["RESULT_STATUS"].ne("Excluded")]
     settled = selected["DRAW_HIT"].notna()
     correct = int(selected.loc[settled, "DRAW_HIT"].astype(bool).sum())
     print("Saved two-draw picks checked:", int(settled.sum()), "of", len(selected))
