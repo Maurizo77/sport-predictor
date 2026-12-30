@@ -23,7 +23,7 @@ EXPECTED_POOL_FIXTURES = 49
 
 if not os.path.exists(POOL_FILE):
     print("Create", POOL_FILE, "first, with the columns HomeTeam,AwayTeam (one fixture per row).")
-    raise SystemExit
+    raise SystemExit(1)
 
 matches = pd.read_csv("football_games.csv")
 matches["Date"] = pd.to_datetime(matches["Date"], dayfirst=True, format="mixed")
@@ -124,7 +124,7 @@ pool.columns = [c.strip() for c in pool.columns]
 for needed in ("HomeTeam", "AwayTeam"):
     if needed not in pool.columns:
         print("The pool file needs a column called", needed)
-        raise SystemExit
+        raise SystemExit(1)
 pool = pool.dropna(subset=["HomeTeam", "AwayTeam"])
 pool["HomeTeam"] = pool["HomeTeam"].astype(str).str.strip()
 pool["AwayTeam"] = pool["AwayTeam"].astype(str).str.strip()
@@ -160,7 +160,7 @@ for fx in pool.itertuples():
 
 if not rows:
     print("No fixture could be rated.")
-    raise SystemExit
+    raise SystemExit(1)
 if len(rows) != len(pool):
     print(
         f"Only {len(rows)} of {len(pool)} coupon fixtures have enough team history. "
@@ -188,7 +188,7 @@ lam_home = lam_home[keep].reset_index(drop=True)
 lam_away = lam_away[keep].reset_index(drop=True)
 if X.empty:
     print("No fixture had enough data for a prediction.")
-    raise SystemExit
+    raise SystemExit(1)
 if len(X) != len(pool):
     print(
         f"Only {len(X)} of {len(pool)} coupon fixtures received usable model features. "
@@ -439,8 +439,6 @@ output_columns = [
     "TOP_SCORE", "TOP_SCORE_PROB", "LIKELY_SCORES", "EXPECTED_GOALS", "H2H_MEETINGS",
     "H2H_DRAWS", "H2H_DRAW_RATE", "H2H_RECENT", "H2H_DRAW_STREAK", "H2H_PATTERN", "BASIS",
 ]
-X[output_columns].round(3).to_csv(OUT_FILE, index=False)
-
 history_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pool_prediction_history.csv")
 archive = X[output_columns].copy()
 if os.path.exists(history_file):
@@ -457,5 +455,16 @@ finally:
     if os.path.exists(temporary_file):
         os.remove(temporary_file)
 print("Archived first forecasts for coupon", coupon_date, "to pool_prediction_history.csv")
+with tempfile.NamedTemporaryFile(dir=".", delete=False, suffix=".tmp") as temporary:
+    picks_path = temporary.name
+try:
+    output = X[output_columns].copy()
+    numeric = output.select_dtypes(include="number").columns
+    output[numeric] = output[numeric].round(3)
+    output.to_csv(picks_path, index=False)
+    os.replace(picks_path, OUT_FILE)
+finally:
+    if os.path.exists(picks_path):
+        os.remove(picks_path)
 print()
 print("Saved to", OUT_FILE)
