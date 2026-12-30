@@ -38,7 +38,8 @@ def fixture_count():
 
 
 def main():
-    run_step("fetch_pool_fixtures.py")
+    if sys.argv[1:] != ["--manual"]:
+        run_step("fetch_pool_fixtures.py")
     run_step("make_pool_file.py")
     count = fixture_count()
     if count != EXPECTED_FIXTURES:
