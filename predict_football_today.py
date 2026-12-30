@@ -15,7 +15,7 @@ from sklearn.isotonic import IsotonicRegression
 
 from model_cache import load_model_cache, save_model_cache
 from football_feedback import build_feedback
-from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS
+from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, needs_market_line
 from ucl_fixtures import get_ucl_fixtures, resolve_team_name
 from event_time import (
     FOOTBALL_FEED_TIMEZONE,
@@ -492,6 +492,8 @@ saved_forecasts = pd.read_csv(LOG_FILE)
 saved_forecasts["DATE"] = pd.to_datetime(saved_forecasts["DATE"], errors="coerce")
 saved_forecasts = saved_forecasts[saved_forecasts["DATE"] >= today]
 for group, markets in ACTIVE_FEATURE_GROUPS.items():
+    if needs_market_line(markets[0][2]):
+        continue
     count = 0
     match_keys = set()
     for _key, _label, probability_column, _actual_event in markets:
@@ -505,3 +507,4 @@ for group, markets in ACTIVE_FEATURE_GROUPS.items():
             + selected["HOME"].astype(str) + "|" + selected["AWAY"].astype(str)
         )
     print(" ", group + ":", count, "selections across", len(match_keys), "matches")
+print("Enter the offered shots, shots on target and fouls lines in Global picks to rank those markets.")
