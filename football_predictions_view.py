@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 from scipy.stats import poisson
-from sklearn.isotonic import IsotonicRegression
 from football_feedback import FEEDBACK_FILE, build_feedback, update_feedback_file
+from football_model import MODEL_VERSION
 from football_market_features import (
     ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, COUNT_MARKETS, FEATURE_GROUPS, needs_market_line,
 )
@@ -83,8 +83,8 @@ def _market_lines(upcoming):
         return lines.mask(invalid), scope
 
 
-def _count_selections(upcoming, lines, scope, adjusted, calibrated):
-    """Evaluate the exact line, reusing calibration only for the same match market."""
+def _count_selections(upcoming, lines, scope):
+    """Use saved match estimates where available and calculate other lines from the expected count."""
     groups = {}
     checks = []
     sides = ["HOME", "AWAY"] if scope == "Match" else [scope.split()[0].upper()]
@@ -109,12 +109,8 @@ def _count_selections(upcoming, lines, scope, adjusted, calibrated):
                 if scope != "Match":
                     key = f"{sides[0].lower()}_{key}"
                     column = f"{sides[0]}_{column}"
-                if scope == "Match" and column in upcoming and key in adjusted:
+                if scope == "Match" and column in upcoming:
                     probability = upcoming[column].where(selected).fillna(over if direction == "over" else 1 - over)
-                    adjusted[key] = adjusted[key].where(selected).fillna(probability)
-                else:
-                    adjusted[key] = probability
-                    calibrated[key] = False
                 upcoming[column] = probability
                 selection = f"{direction.title()} {line:.1f} {label.lower()}"
                 groups[group].append((key, selection, column, None))
@@ -320,96 +316,29 @@ def show_football_predictions(base):
     if not historical_feedback.empty:
         historical_feedback["DATE"] = pd.to_datetime(historical_feedback["DATE"], errors="coerce")
         historical_feedback = historical_feedback[historical_feedback["DATE"] < today]
-    feature_calibrators = {}
-    calibration_counts = {}
+    if "MODEL_VERSION" in historical_feedback:
+        historical_feedback = historical_feedback[historical_feedback.MODEL_VERSION == MODEL_VERSION]
+    scored_counts = {}
     for _group, markets in FEATURE_GROUPS.items():
         for key, _label, _probability_column, _actual_event in markets:
             probability_column = "FEATURE_PROB_" + key
             hit_column = "FEATURE_HIT_" + key
             if probability_column not in historical_feedback or hit_column not in historical_feedback:
-                calibration_counts[key] = 0
+                scored_counts[key] = 0
                 continue
             historical_probability = pd.to_numeric(
                 historical_feedback[probability_column], errors="coerce"
             )
             historical_hit = historical_feedback[hit_column].astype("boolean")
             valid = historical_probability.notna() & historical_hit.notna()
-            calibration_counts[key] = int(valid.sum())
-            if (
-                valid.sum() >= CALIBRATION_MIN_SAMPLES
-                and historical_probability.loc[valid].nunique() >= 5
-                and historical_hit.loc[valid].nunique() == 2
-            ):
-                calibrator = IsotonicRegression(
-                    y_min=0, y_max=1, out_of_bounds="clip"
-                )
-                calibrator.fit(
-                    historical_probability.loc[valid].to_numpy(dtype=float),
-                    historical_hit.loc[valid].astype(int).to_numpy(),
-                )
-                feature_calibrators[key] = calibrator
-
-    adjusted_probabilities = {}
-    calibration_applied = {}
-    for _group, markets in FEATURE_GROUPS.items():
-        for key, _label, probability_column, _actual_event in markets:
-            if probability_column not in upcoming.columns:
-                continue
-            raw = pd.to_numeric(upcoming[probability_column], errors="coerce")
-            adjusted = raw.copy()
-            calibrator = feature_calibrators.get(key)
-            valid = raw.notna()
-            if calibrator is not None and valid.any():
-                adjusted.loc[valid] = calibrator.predict(raw.loc[valid].to_numpy(dtype=float))
-            adjusted_probabilities[key] = adjusted
-            calibration_applied[key] = calibrator is not None
-
-    def normalize_feature_group(keys):
-        if not all(key in adjusted_probabilities for key in keys):
-            return
-        values = pd.concat([adjusted_probabilities[key].rename(key) for key in keys], axis=1)
-        totals = values.sum(axis=1, min_count=len(keys))
-        normalized = values.div(totals.where(totals > 0), axis=0)
-        applied = any(calibration_applied.get(key, False) for key in keys)
-        for key in keys:
-            adjusted_probabilities[key] = normalized[key]
-            calibration_applied[key] = applied
-
-    normalize_feature_group(("home_win", "draw", "away_win"))
-    normalize_feature_group(("ht_home", "ht_draw", "ht_away"))
-    for target, parts in {
-        "home_draw": ("home_win", "draw"),
-        "draw_away": ("draw", "away_win"),
-        "home_away": ("home_win", "away_win"),
-    }.items():
-        if all(part in adjusted_probabilities for part in parts):
-            adjusted_probabilities[target] = sum(adjusted_probabilities[part] for part in parts)
-            calibration_applied[target] = any(calibration_applied.get(part, False) for part in parts)
-    for positive, negative in (
-        ("over15", "under15"), ("over25", "under25"), ("over35", "under35"),
-        ("btts_yes", "btts_no"), ("ht_goal", "ht_no_goal"),
-        ("ht_2plus", "ht_under15"), ("corners_over85", "corners_under85"),
-        ("sot_over75", "sot_under75"),
-        ("yellow_over35", "yellow_under35"), ("red_yes", "red_no"),
-        ("offsides_over25", "offsides_under25"),
-    ):
-        if positive in adjusted_probabilities and negative in adjusted_probabilities:
-            adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
-            calibration_applied[negative] = calibration_applied.get(positive, False)
-    for prefix in ("shots", "fouls"):
-        for suffix, _minimum_count in COUNT_LINE_SPECS:
-            positive, negative = f"{prefix}_over{suffix}", f"{prefix}_under{suffix}"
-            if positive in adjusted_probabilities and negative in adjusted_probabilities:
-                adjusted_probabilities[negative] = 1 - adjusted_probabilities[positive]
-                calibration_applied[negative] = calibration_applied.get(positive, False)
-
+            scored_counts[key] = int(valid.sum())
     lines, scope = _market_lines(upcoming)
     ranking_groups = {
         group: markets for group, markets in ACTIVE_FEATURE_GROUPS.items()
         if not needs_market_line(markets[0][2])
     }
     count_groups, checks = _count_selections(
-        upcoming, lines, scope, adjusted_probabilities, calibration_applied
+        upcoming, lines, scope
     )
     ranking_groups.update(count_groups)
     if checks:
@@ -433,12 +362,7 @@ def show_football_predictions(base):
                 upcoming[probability_column], errors="coerce"
             ).dropna().items():
                 raw_probability = float(probability)
-                adjusted_probability = float(adjusted_probabilities[key].loc[row_index])
-                if (
-                    pd.isna(adjusted_probability)
-                    or raw_probability < confidence_floor
-                    or adjusted_probability < confidence_floor
-                ):
+                if raw_probability < confidence_floor:
                     continue
                 row = upcoming.loc[row_index]
                 overall_candidates.append({
@@ -447,13 +371,11 @@ def show_football_predictions(base):
                     "Kickoff (WAT)": row["Kickoff (WAT)"],
                     "Match": row["Match"], "Feature": group,
                     "Selection": label, "Model estimate": raw_probability,
-                    "Adjusted confidence": adjusted_probability,
-                    "Completed feature forecasts": calibration_counts.get(key, 0),
-                    "Calibration applied": calibration_applied.get(key, False),
+                    "Completed feature forecasts": scored_counts.get(key, 0),
                 })
     if overall_candidates:
         overall = pd.DataFrame(overall_candidates).sort_values(
-            "Adjusted confidence", ascending=False, kind="mergesort"
+            "Model estimate", ascending=False, kind="mergesort"
         )
         fixture_columns = ["DATE", "LEAGUE", "HOME", "AWAY"]
         overall = overall.drop_duplicates(
@@ -491,23 +413,16 @@ def show_football_predictions(base):
         overall.insert(0, "Rank", range(1, len(overall) + 1))
         overall["Date"] = pd.to_datetime(overall["DATE"]).dt.strftime("%Y-%m-%d")
         overall["Model estimate"] = overall["Model estimate"].map(lambda value: f"{value:.0%}")
-        overall["Adjusted confidence"] = overall["Adjusted confidence"].map(lambda value: f"{value:.0%}")
-        overall["History"] = overall.apply(
-            lambda row: f"{row['Completed feature forecasts']} scored; "
-            + ("calibrated" if row["Calibration applied"] else "raw estimate used"), axis=1
-        )
+        overall["History"] = overall["Completed feature forecasts"].map(lambda count: f"{count} scored")
         st.subheader(f"Top {len(overall)} mixed-feature fixture picks (up to 12)")
         st.caption(
-            "One selection per fixture, balanced across available feature groups and ranked by adjusted estimate. "
-            f"Every pick meets the {confidence_floor:.0%} minimum in both the base and adjusted estimates; "
-            "if fewer than 12 unique fixtures qualify, fewer are shown. When a feature has at least "
-            f"{CALIBRATION_MIN_SAMPLES} completed forecasts with varied confidence and both outcomes, its probability is adjusted using prior outcomes; "
-            "otherwise the model estimate is shown unchanged. Bookmaker odds do not affect this list."
+            "One selection per fixture, balanced across features and ranked by model confidence. "
+            f"Every pick meets the {confidence_floor:.0%} minimum. Bookmaker odds are shown separately."
         )
         st.dataframe(
             overall[[
                 "Rank", "Date", "Kickoff (WAT)", "LEAGUE", "Match", "Feature", "Selection",
-                "Model estimate", "Adjusted confidence", "History",
+                "Model estimate", "History",
             ]],
             hide_index=True, use_container_width=True,
         )
@@ -520,29 +435,22 @@ def show_football_predictions(base):
             if probability_column not in upcoming.columns:
                 continue
             probabilities = pd.to_numeric(upcoming[probability_column], errors="coerce")
-            adjusted = adjusted_probabilities[key]
-            was_calibrated = calibration_applied.get(key, False)
-            qualified_mask = (probabilities >= confidence_floor) & (adjusted >= confidence_floor)
+            qualified_mask = probabilities >= confidence_floor
             qualified = upcoming.loc[qualified_mask].copy()
             if qualified.empty:
                 continue
             qualified["Selection"] = label
             qualified["Model estimate"] = probabilities.loc[qualified.index]
-            qualified["Adjusted confidence"] = adjusted.loc[qualified.index]
-            qualified["History"] = (
-                f"{calibration_counts.get(key, 0)} scored; "
-                + ("calibrated" if was_calibrated else "raw estimate used")
-            )
+            qualified["History"] = f"{scored_counts.get(key, 0)} scored"
             selections.append(qualified[[
                 "DATE", "Kickoff (WAT)", "League", "Match", "Selection",
-                "Model estimate", "Adjusted confidence", "History",
+                "Model estimate", "History",
             ]])
         feature_rows = pd.concat(selections, ignore_index=True) if selections else pd.DataFrame()
         if not feature_rows.empty:
-            feature_rows = feature_rows.sort_values("Adjusted confidence", ascending=False)
+            feature_rows = feature_rows.sort_values("Model estimate", ascending=False)
             feature_rows["Date"] = pd.to_datetime(feature_rows["DATE"]).dt.strftime("%Y-%m-%d")
             feature_rows["Model estimate"] = feature_rows["Model estimate"].map(lambda value: f"{value:.0%}")
-            feature_rows["Adjusted confidence"] = feature_rows["Adjusted confidence"].map(lambda value: f"{value:.0%}")
             match_count = feature_rows[["DATE", "League", "Match"]].drop_duplicates().shape[0]
         else:
             match_count = 0
@@ -555,7 +463,7 @@ def show_football_predictions(base):
                 st.dataframe(
                     feature_rows[[
                         "Date", "Kickoff (WAT)", "League", "Match", "Selection",
-                        "Model estimate", "Adjusted confidence", "History",
+                        "Model estimate", "History",
                     ]],
                     hide_index=True, use_container_width=True,
                 )
@@ -1085,7 +993,7 @@ def show_football_feedback(base):
                 scored_history[["Date", "LEAGUE", "Match", "Selection", "Model confidence", "Feature result", "Actual score"]],
                 hide_index=True, use_container_width=True, height=420,
             )
-            st.caption("Showing the latest 100 scored selections for this feature; the complete history is retained for calibration.")
+            st.caption("Showing the latest 100 scored selections for this feature; the complete history is retained for review.")
 
     error_labels = {
         "HOME_GOAL_ERROR": "Home goals", "AWAY_GOAL_ERROR": "Away goals",
@@ -1182,8 +1090,7 @@ def show_football_feedback(base):
         with st.expander("Repeated 1X2 weak spots (50+ saved results)"):
             st.caption(
                 "These are recurring associations in the saved results, not proof of a cause. "
-                "They are shown only after 50 comparable forecasts; self-calibration uses the "
-                "same minimum and learns from the model's earlier probabilities and outcomes."
+                "They are shown only after 50 comparable forecasts."
             )
             patterns["Correct / scored"] = patterns.apply(
                 lambda row: f"{int(row['Correct'])} / {int(row['Matches'])}", axis=1
