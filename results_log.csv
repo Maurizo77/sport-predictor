@@ -293,3 +293,9 @@ DATE,GAME_ID,MODEL_VERSION,GAME,PICK,WINNER,CORRECT,CONFIDENCE,PRED_TOTAL,REAL_T
 2026-12-29,0022600468,nba-logistic-boosted-form-elo-v2,Brooklyn Nets @ Portland Trail Blazers,Portland Trail Blazers,Portland Trail Blazers,True,0.624,217.4,250
 2026-12-29,0022600469,nba-logistic-boosted-form-elo-v2,Philadelphia 76ers @ Sacramento Kings,Philadelphia 76ers,Philadelphia 76ers,True,0.752,221.6,213
 2026-12-29,0022600470,nba-logistic-boosted-form-elo-v2,Houston Rockets @ Los Angeles Lakers,Los Angeles Lakers,Los Angeles Lakers,True,0.516,227.1,244
+2026-12-30,0022600471,nba-logistic-boosted-form-elo-v2,New Orleans Pelicans @ Detroit Pistons,Detroit Pistons,Detroit Pistons,True,0.797,220.1,212
+2026-12-30,0022600472,nba-logistic-boosted-form-elo-v2,Washington Wizards @ Toronto Raptors,Toronto Raptors,Toronto Raptors,True,0.671,218.2,213
+2026-12-30,0022600473,nba-logistic-boosted-form-elo-v2,Boston Celtics @ Chicago Bulls,Boston Celtics,Boston Celtics,True,0.776,229.7,215
+2026-12-30,0022600474,nba-logistic-boosted-form-elo-v2,Philadelphia 76ers @ Phoenix Suns,Phoenix Suns,Phoenix Suns,True,0.557,219.1,240
+2026-12-30,0022600475,nba-logistic-boosted-form-elo-v2,New York Knicks @ Utah Jazz,New York Knicks,New York Knicks,True,0.626,228.9,226
+2026-12-30,0022600476,nba-logistic-boosted-form-elo-v2,Houston Rockets @ Golden State Warriors,Houston Rockets,Golden State Warriors,False,0.591,227.4,211
