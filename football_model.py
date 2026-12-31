@@ -162,10 +162,14 @@ def train_pipeline(history_path=data_path):
     }
 
 
-def _fit_goals(train, features):
+def _fit_goals(train, features, half_life_days=None):
     frame = train[features]
-    home = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTHG"])
-    away = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTAG"])
+    weights = None
+    if half_life_days is not None:
+        age = (train["Date"].max() - train["Date"]).dt.days
+        weights = np.exp2(-age / half_life_days)
+    home = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTHG"], sample_weight=weights)
+    away = PoissonRegressor(alpha=0.0001, max_iter=1000).fit(frame, train["FTAG"], sample_weight=weights)
     low_scores = train["FTHG"].le(1) & train["FTAG"].le(1)
     if not low_scores.any():
         return {"features": features, "home": home, "away": away, "rho": 0.0}
@@ -179,7 +183,8 @@ def _fit_goals(train, features):
     )
 
     def loss(rho):
-        return -np.log1p(_bounded_rho(h, a, rho) * coefficients).sum()
+        terms = np.log1p(_bounded_rho(h, a, rho) * coefficients)
+        return -np.average(terms, weights=None if weights is None else weights[low_scores])
 
     rho = minimize_scalar(loss, bounds=(-0.25, 0.25), method="bounded").x
     return {"features": features, "home": home, "away": away, "rho": rho}
