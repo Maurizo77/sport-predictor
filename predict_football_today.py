@@ -11,10 +11,8 @@ from football_model import (
     CACHE_NAME, CACHE_VERSION, MODEL_VERSION, data_path,
     fixture_features, goal_score_grid, outcome_probabilities, predict_goals, train_pipeline,
 )
-from sklearn.isotonic import IsotonicRegression
 
 from model_cache import load_model_cache, save_model_cache
-from football_feedback import build_feedback
 from football_market_features import ACTIVE_FEATURE_GROUPS, COUNT_LINE_SPECS, needs_market_line
 from ucl_fixtures import get_ucl_fixtures, resolve_team_name
 from event_time import (
@@ -144,6 +142,9 @@ for fx in fixtures.itertuples():
         "LEAGUE": fx.Div,
         "HOME": home_team,
         "AWAY": away_team,
+        "B365H": getattr(fx, "B365H", None),
+        "B365D": getattr(fx, "B365D", None),
+        "B365A": getattr(fx, "B365A", None),
         "EVENT_TIME_WAT": football_event_time_wat(
             fx.Date,
             fx.Time,
@@ -266,8 +267,11 @@ p_home, p_draw, p_away = outcome_probabilities(grid)
 p_home_model, p_draw_model, p_away_model = p_home.copy(), p_draw.copy(), p_away.copy()
 
 # Keep no-margin bookmaker probabilities as an independent market reference.
-odds_available = np.zeros(len(X), dtype=bool)
+odds = X[["B365H", "B365D", "B365A"]].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
+odds_available = np.isfinite(odds).all(axis=1) & (odds > 1).all(axis=1)
 market_probs = np.full((len(X), 3), np.nan, dtype=float)
+implied = 1 / odds[odds_available]
+market_probs[odds_available] = implied / implied.sum(axis=1, keepdims=True)
 outcome_source = np.full(len(X), "Dixon–Coles goal model", dtype=object)
 p_o15 = (grid * (i + j > 1.5)).sum(axis=(1, 2))
 p_o25 = (grid * (i + j > 2.5)).sum(axis=(1, 2))
@@ -276,76 +280,6 @@ p_btts = (grid * ((i > 0) & (j > 0))).sum(axis=(1, 2))
 p_o25_model, p_btts_model = p_o25.copy(), p_btts.copy()
 p_o25_market = np.full(len(X), np.nan, dtype=float)
 p_btts_market = np.full(len(X), np.nan, dtype=float)
-
-# Learn a probability correction from the model's own saved forecasts and
-# completed results. Only forecasts from before today are eligible, and the
-# raw model probabilities remain in the log so the learning step can be audited.
-CALIBRATION_MIN_SAMPLES = 50
-historical_feedback = build_feedback(BASE)
-today_cutoff = pd.Timestamp.now(tz=FOOTBALL_FEED_TIMEZONE).normalize().tz_localize(None)
-if not historical_feedback.empty:
-    historical_feedback["DATE"] = pd.to_datetime(historical_feedback["DATE"], errors="coerce")
-    if "MODEL_VERSION" in historical_feedback:
-        historical_feedback = historical_feedback[
-            historical_feedback["DATE"].lt(today_cutoff)
-            & historical_feedback["MODEL_VERSION"].eq(MODEL_VERSION)
-        ]
-    else:
-        historical_feedback = historical_feedback.iloc[:0]
-
-learned_probabilities = {
-    "home_win": p_home.copy(), "draw": p_draw.copy(), "away_win": p_away.copy(),
-    "over15": p_o15.copy(), "over25": p_o25_model.copy(), "over35": p_o35.copy(),
-    "btts_yes": p_btts_model.copy(),
-}
-self_calibration_counts = {}
-self_calibrated_features = set()
-for feature_key in learned_probabilities:
-    probability_column = "FEATURE_PROB_" + feature_key
-    hit_column = "FEATURE_HIT_" + feature_key
-    if probability_column not in historical_feedback or hit_column not in historical_feedback:
-        self_calibration_counts[feature_key] = 0
-        continue
-    history_probability = pd.to_numeric(historical_feedback[probability_column], errors="coerce")
-    history_hit = historical_feedback[hit_column].astype("boolean")
-    valid = history_probability.notna() & history_hit.notna()
-    self_calibration_counts[feature_key] = int(valid.sum())
-    if (
-        valid.sum() >= CALIBRATION_MIN_SAMPLES
-        and history_probability.loc[valid].nunique() >= 5
-        and history_hit.loc[valid].nunique() == 2
-    ):
-        calibrator = IsotonicRegression(y_min=0, y_max=1, out_of_bounds="clip")
-        calibrator.fit(
-            history_probability.loc[valid].to_numpy(dtype=float),
-            history_hit.loc[valid].astype(int).to_numpy(),
-        )
-        learned_probabilities[feature_key] = calibrator.predict(
-            learned_probabilities[feature_key]
-        )
-        self_calibrated_features.add(feature_key)
-
-# Keep mutually exclusive 1X2 probabilities coherent after calibration.
-learned_1x2_total = sum(learned_probabilities[key] for key in ("home_win", "draw", "away_win"))
-for key in ("home_win", "draw", "away_win"):
-    learned_probabilities[key] = np.divide(
-        learned_probabilities[key], learned_1x2_total,
-        out=np.full(len(X), 1 / 3, dtype=float), where=learned_1x2_total > 0,
-    )
-self_calibrated = bool(self_calibrated_features)
-if historical_feedback.empty:
-    print("Self-calibration: no earlier completed forecasts for this model version.")
-elif not self_calibrated:
-    largest_sample = max(self_calibration_counts.values(), default=0)
-    print(
-        "Self-calibration: ", largest_sample,
-        "earlier completed forecast(s); at least", CALIBRATION_MIN_SAMPLES,
-        "with varied outcomes are required. Raw probabilities will be used.",
-        sep="",
-    )
-else:
-    print("Self-calibration applied using earlier completed saved forecasts.")
-
 
 def pct(x):
     return str(round(x * 100)) + "%"
@@ -357,25 +291,25 @@ for k in range(len(X)):
     game = X.iloc[k]["HOME"] + " vs " + X.iloc[k]["AWAY"]
 
     options = {
-        "Home win": learned_probabilities["home_win"][k],
-        "Draw": learned_probabilities["draw"][k],
-        "Away win": learned_probabilities["away_win"][k],
-        "Home win or draw (1X)": learned_probabilities["home_win"][k] + learned_probabilities["draw"][k],
-        "Draw or away win (X2)": learned_probabilities["draw"][k] + learned_probabilities["away_win"][k],
-        "Either team to win (12)": learned_probabilities["home_win"][k] + learned_probabilities["away_win"][k],
-        "Over 1.5": learned_probabilities["over15"][k],
-        "Under 1.5": 1 - learned_probabilities["over15"][k],
-        "Over 2.5": learned_probabilities["over25"][k],
-        "Under 2.5": 1 - learned_probabilities["over25"][k],
-        "Over 3.5": learned_probabilities["over35"][k],
-        "Under 3.5": 1 - learned_probabilities["over35"][k],
-        "BTTS yes": learned_probabilities["btts_yes"][k],
-        "BTTS no": 1 - learned_probabilities["btts_yes"][k],
+        "Home win": p_home[k],
+        "Draw": p_draw[k],
+        "Away win": p_away[k],
+        "Home win or draw (1X)": p_home[k] + p_draw[k],
+        "Draw or away win (X2)": p_draw[k] + p_away[k],
+        "Either team to win (12)": p_home[k] + p_away[k],
+        "Over 1.5": p_o15[k],
+        "Under 1.5": 1 - p_o15[k],
+        "Over 2.5": p_o25[k],
+        "Under 2.5": 1 - p_o25[k],
+        "Over 3.5": p_o35[k],
+        "Under 3.5": 1 - p_o35[k],
+        "BTTS yes": p_btts[k],
+        "BTTS no": 1 - p_btts[k],
     }
     # Keep the legacy one-pick field for overall accuracy history. The app's
     # visible feature sections rank each market independently from the columns below.
     best_name = max(options, key=options.get)
-    source = "Dixon–Coles goal model + self-calibration" if self_calibrated else outcome_source[k]
+    source = outcome_source[k]
     picks.append((options[best_name], game, best_name, k, source))
 
 picks.sort(reverse=True)
@@ -443,7 +377,7 @@ log = pd.DataFrame({
     "P_NO_RED_CARD": np.round(1 - p_any_red_card, 3),
     **line_probability_columns,
     "ODDS_SOURCE": outcome_source,
-    "MARKET_1X2_SOURCE": np.where(odds_available, "Fixture bookmaker odds reference", ""),
+    "MARKET_1X2_SOURCE": np.where(odds_available, "Bet365 fixture odds (margin removed)", ""),
     "BEST_PICK": bet_picks, "BEST_PICK_PROB": np.round(bet_probs, 3),
     "BEST_PICK_SOURCE": bet_sources,
 })
