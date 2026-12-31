@@ -11,7 +11,7 @@ CACHE_VERSION = 2
 MODEL_VERSION = "nba-logistic-boosted-form-elo-v2"
 
 
-def train_models(history_path=DATA_FILE):
+def prepare_games(history_path=DATA_FILE):
     data = pd.read_csv(history_path)
     data["GAME_DATE"] = pd.to_datetime(data["GAME_DATE"])
     data = data.sort_values(["TEAM_ID", "GAME_DATE"])
@@ -71,7 +71,11 @@ def train_models(history_path=DATA_FILE):
     win_features = [n + s for n in win_names for s in ["_HOME", "_AWAY"]] + ["ELO_DIFF"]
     total_features = [n + s for n in total_names for s in ["_HOME", "_AWAY"]]
 
-    win_model = VotingClassifier(
+    return data, games, ratings, stats, win_features, total_features
+
+
+def fit_winners(games, win_features):
+    return VotingClassifier(
         estimators=[
             ("logistic", LogisticRegression(max_iter=1000)),
             ("boosted", HistGradientBoostingClassifier(
@@ -84,6 +88,11 @@ def train_models(history_path=DATA_FILE):
         ],
         voting="soft",
     ).fit(games[win_features], games["WIN"])
+
+
+def train_models(history_path=DATA_FILE):
+    data, games, ratings, stats, win_features, total_features = prepare_games(history_path)
+    win_model = fit_winners(games, win_features)
     total_model = LinearRegression().fit(games[total_features], games["TOTAL"])
     latest = data.groupby("TEAM_ID").tail(1).set_index("TEAM_ABBREVIATION")
 
