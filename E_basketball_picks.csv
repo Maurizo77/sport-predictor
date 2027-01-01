@@ -1,2 +1,8 @@
-id,recorded,start,tipoff,home_name,away_name,pick,confidence,projected_total,winner
-E2026_201,2026-12-30T21:14:28.855540+00:00,2027-01-06T19:30:00+00:00,2027-01-06 20:30 WAT,FC Barcelona,Besiktas Fuzul Istanbul,FC Barcelona,0.667,171.0,
+id,recorded,start,tipoff,home_name,away_name,pick,confidence,projected_total,winner,home_score,away_score
+E2026_201,2026-12-30T21:14:28.855540+00:00,2027-01-06T19:30:00+00:00,2027-01-06 20:30 WAT,FC Barcelona,Besiktas Fuzul Istanbul,FC Barcelona,0.667,171.0,,,
+E2026_203,2027-01-01T10:39:38.346500+00:00,2027-01-07T17:20:00+00:00,2027-01-07 18:20 WAT,Maccabi Rapyd Tel Aviv,Panathinaikos AKTOR Athens,Panathinaikos AKTOR Athens,0.523,169.8,,,
+E2026_204,2027-01-01T10:39:38.346500+00:00,2027-01-07T17:30:00+00:00,2027-01-07 18:30 WAT,Anadolu Efes Istanbul,Fenerbahce Tarfin Istanbul,Anadolu Efes Istanbul,0.601,171.6,,,
+E2026_202,2027-01-01T10:39:38.346500+00:00,2027-01-07T18:00:00+00:00,2027-01-07 19:00 WAT,Zalgiris Kaunas,Paris Basketball,Paris Basketball,0.566,182.6,,,
+E2026_206,2027-01-01T10:39:38.346500+00:00,2027-01-07T19:30:00+00:00,2027-01-07 20:30 WAT,Valencia Basket,Partizan Mozzart Bet Belgrade,Valencia Basket,0.656,173.0,,,
+E2026_205,2027-01-01T10:39:38.346500+00:00,2027-01-07T19:30:00+00:00,2027-01-07 20:30 WAT,Armani Olimpia Milan,Hapoel IBI Tel Aviv,Armani Olimpia Milan,0.795,169.8,,,
+E2026_210,2027-01-01T10:39:38.346500+00:00,2027-01-07T19:45:00+00:00,2027-01-07 20:45 WAT,Real Madrid,Olympiacos Piraeus,Olympiacos Piraeus,0.614,179.9,,,
